@@ -138,7 +138,8 @@ if you need the exact splits used to produce the paper's results.
 
 ## License
 
-Code released under the MIT License. See `LICENSE`.
+Code released under the Creative Commons Attribution-NonCommercial 4.0
+International licence (CC BY-NC 4.0). See `LICENSE`.
 
 ## Citation
 

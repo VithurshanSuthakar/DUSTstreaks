@@ -1,0 +1,23 @@
+name: streak_det
+channels:
+  - defaults
+dependencies:
+  - python=3.8.20
+  - pip
+  - pip:
+      - -r requirements.txt
+
+# This environment was built almost entirely via pip (confirmed via
+# `conda env export --from-history`, which returned only python=3.8 --
+# everything else was `pip install`ed directly). requirements.txt is
+# therefore the authoritative dependency list; this file just creates a
+# matching conda environment and hands off to it.
+#
+# Usage:
+#   conda env create -f environment.yml
+#   conda activate streak_det
+#   pip install torch==2.1.0+cpu torchvision==0.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+#
+# (torch/torchvision CPU wheels are best installed from the PyTorch CPU
+# index explicitly -- see requirements.txt for the full command -- rather
+# than relying on pip's default index to resolve the +cpu build correctly.)

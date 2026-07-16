@@ -1,0 +1,72 @@
+# DUSTstreaks -- exact dependency versions from the streak_det environment
+# (pip freeze, verified against the actual installation, not reconstructed
+# from memory).
+#
+# Install with:
+#   conda create -n streak_det python=3.8.20
+#   conda activate streak_det
+#   pip install torch==2.1.0+cpu torchvision==0.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements.txt
+
+addict==2.4.0
+astropy==5.2.2
+certifi==2022.12.7
+charset-normalizer==2.1.1
+colorama==0.4.6
+contourpy==1.1.1
+cycler==0.12.1
+filelock==3.16.1
+fonttools==4.57.0
+fsspec==2025.3.0
+idna==3.4
+importlib_resources==6.4.5
+Jinja2==3.1.6
+joblib==1.4.2
+kiwisolver==1.4.7
+markdown-it-py==3.0.0
+MarkupSafe==2.1.5
+matplotlib==3.7.5
+mdurl==0.1.2
+mmcv==2.1.0
+mmengine==0.10.4
+mpmath==1.3.0
+networkx==3.1
+numpy==1.24.4
+opencv-python==4.13.0.92
+packaging==26.0
+pandas==2.0.3
+pillow==10.4.0
+platformdirs==4.3.6
+pycocotools==2.0.7
+pyerfa==2.0.0.3
+Pygments==2.19.2
+pyparsing==3.1.4
+python-dateutil==2.9.0.post0
+pytz==2026.1.post1
+PyYAML==6.0.3
+regex==2024.11.6
+requests==2.28.1
+rich==14.3.3
+scikit-learn==1.3.2
+scipy==1.10.1
+shapely==2.0.7
+six==1.17.0
+sympy==1.13.3
+termcolor==2.4.0
+terminaltables==3.1.10
+threadpoolctl==3.5.0
+tomli==2.4.0
+torch==2.1.0+cpu
+torchvision==0.16.0+cpu
+tqdm==4.67.3
+typing_extensions==4.12.2
+tzdata==2025.3
+urllib3==1.26.13
+yapf==0.43.0
+zipp==3.20.2
+
+# mmdet was installed as an editable install from this exact commit, NOT
+# from the mmdet PyPI package. This pins the exact source used to produce
+# the paper's results -- confirm whether this commit matches the v3.3.0
+# tag before citing "MMDetection 3.3.0" in the paper without qualification.
+git+https://github.com/open-mmlab/mmdetection.git@44ebd17b145c2372c4b700bfb9cb20dbd28ab64a#egg=mmdet

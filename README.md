@@ -1,7 +1,7 @@
 # DUSTstreaks — Code Repository
 
-Code accompanying **"Needles in the Image Stack: DUSTstreaks — Dual Use Star
-Tracker Resident Space Object Streaks"** (Suthakar, Ackerley, Saini, Lee).
+Code accompanying **"Needles in an Image Stack: Dual Use Star
+Tracker Resident Space Object Streaks (DUSTstreaks)"** (Suthakar, Ackerley, Saini, Lee).
 
 This repository contains the model configurations, training/evaluation
 scripts, and figure-generation code used in the paper. The dataset

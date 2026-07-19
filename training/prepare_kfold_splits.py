@@ -1,12 +1,16 @@
-"""
-prepare_kfold_splits.py
-=======================
-Pools train.json + val.json (625 images total) and creates 5-fold
-cross-validation splits using transit-stratified GroupKFold.
+"""Prepare the released five-fold image-level partitions.
 
-Transit IDs are extracted from image filenames. Images belonging to
-the same transit are always kept in the same fold, preventing data
-leakage across the train/test boundary.
+This script pools train.json and val.json and partitions the resulting
+625 images into five folds. Numeric identifiers extracted from
+Image_Sequence_<seq_id>.png are image sequence identifiers, not RSO
+transit identifiers. The generated folds therefore separate images but
+do not enforce transit-level grouping.
+
+The fold files supplied in the public data deposit are the exact
+image-level partitions used for the reported detector benchmark. Use
+those files to reproduce the paper's results; rerunning this script is
+not guaranteed to recreate the same assignments because the split
+depends on the pooled image ordering.
 
 Outputs  (written to  annotations/kfold/):
     fold_0_train.json  fold_0_test.json
@@ -15,8 +19,8 @@ Outputs  (written to  annotations/kfold/):
     fold_4_train.json  fold_4_test.json
     pool.json          (all 625 images, useful for sanity checks)
 
-Run from the streakdetection project root:
-    python kfold/prepare_kfold_splits.py
+Run from the DUSTstreaks repository root:
+    python training/prepare_kfold_splits.py
 
 Requirements: scikit-learn (pip install scikit-learn)
 """
@@ -39,18 +43,18 @@ VAL_JSON   = ANNOT_DIR / "val.json"
 OUT_DIR    = ANNOT_DIR / "kfold"
 N_FOLDS    = 5
 
-# ── Transit-ID extraction ──────────────────────────────────────────────────────
+# ── Image-sequence-ID extraction ───────────────────────────────────────────────
 # Tries several common filename patterns; falls back to sequential index.
-TRANSIT_PATTERNS = [
+SEQUENCE_PATTERNS = [
     r"transit[_\-]?(\d+)",   # transit_042, transit042, transit-042
     r"t(\d{3,})",             # t042, T0123
     r"^(\d+)[_\-]",          # 042_frame001.png
     r"(\d+)",                 # last resort: first integer found
 ]
 
-def extract_transit_id(filename: str) -> str:
+def extract_sequence_id(filename: str) -> str:
     stem = Path(filename).stem.lower()
-    for pattern in TRANSIT_PATTERNS:
+    for pattern in SEQUENCE_PATTERNS:
         m = re.search(pattern, stem)
         if m:
             return m.group(1).lstrip("0") or "0"
@@ -140,20 +144,20 @@ def main():
     # Save full pool for reference
     write_json(pool, OUT_DIR / "pool.json")
 
-    # ── Build groups (transit IDs) for GroupKFold ──────────────────────────────
+    # ── Build image-sequence groups for GroupKFold ─────────────────────────────
     image_ids = [im["id"]           for im in pool["images"]]
     filenames = [im["file_name"]    for im in pool["images"]]
-    groups    = [extract_transit_id(fn) for fn in filenames]
+    groups    = [extract_sequence_id(fn) for fn in filenames]
 
-    unique_transits = set(groups)
-    print(f"\nDetected {len(unique_transits)} unique transit groups.")
+    unique_sequences = set(groups)
+    print(f"\nDetected {len(unique_sequences)} unique image-sequence groups.")
 
-    # Report transit distribution
-    transit_counts = defaultdict(int)
+    # Report image-sequence group distribution.
+    sequence_counts = defaultdict(int)
     for g in groups:
-        transit_counts[g] += 1
-    sizes = sorted(transit_counts.values(), reverse=True)
-    print(f"  Transit sizes: min={min(sizes)}, max={max(sizes)}, "
+        sequence_counts[g] += 1
+    sizes = sorted(sequence_counts.values(), reverse=True)
+    print(f"  Image-sequence group sizes: min={min(sizes)}, max={max(sizes)}, "
           f"median={int(np.median(sizes))}")
 
     # ── GroupKFold split ────────────────────────────────────────────────────────
@@ -170,10 +174,10 @@ def main():
         train_ids = ids_np[train_idx].tolist()
         test_ids  = ids_np[test_idx].tolist()
 
-        train_transits = set(groups_np[train_idx])
-        test_transits  = set(groups_np[test_idx])
-        assert len(train_transits & test_transits) == 0, \
-            f"Fold {fold}: transit leakage detected!"
+        train_sequences = set(groups_np[train_idx])
+        test_sequences  = set(groups_np[test_idx])
+        assert len(train_sequences & test_sequences) == 0, \
+            f"Fold {fold}: image-group overlap detected!"
 
         train_json = build_fold_json(pool, train_ids)
         test_json  = build_fold_json(pool, test_ids)
@@ -185,18 +189,16 @@ def main():
             "fold":          fold,
             "train_images":  len(train_ids),
             "test_images":   len(test_ids),
-            "train_transits": len(train_transits),
-            "test_transits":  len(test_transits),
+            "train_sequences": len(train_sequences),
+            "test_sequences":  len(test_sequences),
         })
 
     # ── Summary table ───────────────────────────────────────────────────────────
-    print("\n┌───────┬──────────────┬─────────────┬──────────────────┬─────────────────┐")
-    print("│ Fold  │ Train images │ Test images │ Train transits   │ Test transits   │")
-    print("├───────┼──────────────┼─────────────┼──────────────────┼─────────────────┤")
+    print("\nFold summary")
+    print("Fold  Train images  Test images  Train sequences  Test sequences")
     for s in fold_summary:
-        print(f"│   {s['fold']}   │     {s['train_images']:4d}     │     {s['test_images']:4d}    │"
-              f"       {s['train_transits']:4d}       │      {s['test_transits']:4d}       │")
-    print("└───────┴──────────────┴─────────────┴──────────────────┴─────────────────┘")
+        print(f"{s['fold']:>4}  {s['train_images']:>12}  {s['test_images']:>11}  "
+              f"{s['train_sequences']:>15}  {s['test_sequences']:>14}")
     print("\nDone. Fold JSONs written to:", OUT_DIR)
 
 

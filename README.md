@@ -18,8 +18,9 @@ configs/
 
 training/
     prepare_kfold_splits.py
-        Generates the 5-fold cross-validation splits from train.json +
-        val.json. See "Known limitation" below before using this script.
+        Generates the image-level 5-fold cross-validation splits from
+        train.json + val.json. See "Known limitation" below before using
+        this script.
 
 preprocessing/
     preprocess_images.py
@@ -89,9 +90,11 @@ build variant from the default index.
    checkpoints, and results. If omitted, scripts use the current working
    directory. For training, set `MMDET_TRAIN` to MMDetection's
    `tools/train.py`.
-3. Generate cross-validation splits: `python training/prepare_kfold_splits.py`
-   (or use the splits already provided in the dataset deposit — see the
-   known limitation below before regenerating).
+3. Use the cross-validation splits provided in the dataset deposit. To
+   construct alternative image-level folds, run
+   `python training/prepare_kfold_splits.py`; this is not guaranteed to
+   recreate the exact released assignments because the split depends on
+   pooled image ordering.
 4. Train: `python evaluation/run_kfold.py --model all`
 5. Evaluate: `python evaluation/run_final_epoch_eval.py`
 6. Reproduce the fixed-threshold/best-F1/AP50 summary:
@@ -110,20 +113,20 @@ Both scripts use `DUSTSTREAK_ROOT` (or the current directory) by default and
 accept explicit input/output paths as command-line options. The raw flight and
 calibration frames are not part of the public deposit.
 
-## Known limitation: cross-validation transit grouping
+## Known limitation: image-level cross-validation partitions
 
-`training/prepare_kfold_splits.py` was intended to group all frames of a
-given RSO transit into the same fold (transit-stratified GroupKFold), to
-prevent a model from training on one frame of an object and being
-evaluated on another frame of the same object. This grouping was not
-effectively enforced for this dataset's filename convention — see the
-detailed note in the script's docstring. Cross-referencing the released
-folds against the true transit identifiers shows that 94.7% of test-fold
-images across the five folds belong to a transit also present in the
-corresponding training fold. This is disclosed and quantified in the
-paper (Section 3.3 / Limitations); reported detection metrics should be
-read as a controlled comparison between architectures under a consistent
-protocol, not as an estimate of generalisation to unseen transits.
+`training/prepare_kfold_splits.py` produces the released image-level folds
+using the numeric sequence identifiers in `Image_Sequence_<seq_id>.png`.
+These identifiers identify images, not RSO transits, so the resulting
+partitions do not enforce transit-level separation. Cross-referencing all
+transit identifiers against the released folds shows that 98.4% of test
+images contain at least one transit represented in the corresponding
+training partition, and 98.3% of test annotations belong to a transit
+represented in training. This is disclosed in the manuscript's
+Limitations section; the reported metrics should be read as a controlled
+within-dataset comparison between architectures under a consistent
+image-level protocol, not as an estimate of generalisation to unseen
+transits.
 
 **Do not re-run `prepare_kfold_splits.py` and expect it to reproduce the
 exact fold files released with the dataset** — the split depends on

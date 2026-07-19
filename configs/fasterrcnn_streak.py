@@ -11,10 +11,16 @@ default_scope = 'mmdet'
 
 # ── Paths ──
 PROJECT_ROOT = os.path.abspath(os.environ.get('DUSTSTREAK_ROOT', '.'))
-ANNOT_DIR = os.path.join(PROJECT_ROOT, 'annotations')
-IMAGE_DIR = os.path.join(PROJECT_ROOT, 'preprocessed_images')
-WORK_DIR = os.path.join(PROJECT_ROOT, 'work_dirs', 'fasterrcnn_streak')
-PRETRAIN  = os.path.join(PROJECT_ROOT, 'faster_rcnn_r50_fpn_pretrained.pth')
+ANNOT_DIR = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_ANNOTATION_DIR', os.path.join(PROJECT_ROOT, 'annotations')))
+IMAGE_DIR = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_IMAGE_DIR', os.path.join(PROJECT_ROOT, 'images')))
+WORK_ROOT = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_WORK_DIR', os.path.join(PROJECT_ROOT, 'work_dirs')))
+WORK_DIR = os.path.join(WORK_ROOT, 'fasterrcnn_streak')
+PRETRAIN = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_FASTER_RCNN_PRETRAIN',
+    os.path.join(PROJECT_ROOT, 'faster_rcnn_r50_fpn_pretrained.pth')))
 
 # ── Settings ──
 num_classes = 1

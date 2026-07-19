@@ -8,7 +8,7 @@ Run automatically at the end of quick_eval_existing.bat.
 import json
 from pathlib import Path
 
-RESULTS_DIR = Path("kfold/results_quick")
+RESULTS_DIR = Path(__file__).resolve().parent / "results_quick"
 MODELS = [
     ("YOLOX-tiny",   "yolox_val.json"),
     ("RetinaNet",    "retinanet_val.json"),
@@ -24,14 +24,14 @@ print("  (NOTE: optimistic; val used for ckpt selection. K-fold is authoritative
 print("="*75)
 print(f"\n  {'Model':<16}  {'Precision':>10}  {'Recall':>8}  {'F1':>8}  "
       f"{'Mean IoU':>10}  {'@ thr':>7}  {'TP':>5}  {'FP':>5}  {'FN':>5}")
-print("  " + "─"*73)
+print("  " + "-"*73)
 
 for model_name, fname in MODELS:
     path = RESULTS_DIR / fname
     if not path.exists():
         print(f"  {model_name:<16}  [not found]")
         continue
-    with open(path) as f:
+    with open(path, encoding="utf-8-sig") as f:
         data = json.load(f)
     r = data["best_f1"]
     print(f"  {model_name:<16}  {r['precision']:>10.4f}  {r['recall']:>8.4f}  "

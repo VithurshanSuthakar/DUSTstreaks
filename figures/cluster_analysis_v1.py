@@ -3,13 +3,13 @@ Morphological Clustering — cleaner publication-ready figure
 
 Main figure:
   a) PCA projection of seven standardized clustering features
-  b) Apparent motion proxy vs transit duration
+  b) Mean streak length vs transit duration
   c) Aspect ratio distribution by group
   d) SNR distribution by group
 
 Supplementary figure:
   Full group distributions for length, FWHM, SNR, aspect ratio,
-  duration, and apparent motion proxy.
+  duration, and axial orientation.
 
 Outputs:
   cluster_analysis_main.png / .pdf
@@ -24,12 +24,15 @@ Changes vs previous version:
   - Keeps open markers for centroids/medians without clutter.
 """
 
+import argparse
+import os
 from pathlib import Path
 import warnings
 
 import numpy as np
 import pandas as pd
 import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.ticker import MaxNLocator, LogLocator, NullFormatter
@@ -42,18 +45,25 @@ warnings.filterwarnings("ignore")
 
 
 # ── PATHS ─────────────────────────────────────────────────────────────────────
-CSV_PATH = Path("annotations_with_metrics.csv")
+DATA_ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--csv", type=Path,
+                    default=DATA_ROOT / "derived" / "annotations_with_metrics.csv")
+parser.add_argument("--output-dir", type=Path,
+                    default=DATA_ROOT / "generated_figures")
+args = parser.parse_args()
+CSV_PATH = args.csv.resolve()
+OUT_DIR = args.output_dir.resolve()
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-OUT_MAIN_PNG = Path("cluster_analysis_main.png")
-OUT_MAIN_PDF = Path("cluster_analysis_main.pdf")
-
-OUT_SUPP_PNG = Path("cluster_analysis_supplement.png")
-OUT_SUPP_PDF = Path("cluster_analysis_supplement.pdf")
-
-OUT_PROFILE = Path("cluster_profiles.csv")
-OUT_K_DIAGNOSTICS = Path("cluster_k_diagnostics.csv")
-OUT_K_FIG_PNG = Path("cluster_k_diagnostics.png")
-OUT_K_FIG_PDF = Path("cluster_k_diagnostics.pdf")
+OUT_MAIN_PNG = OUT_DIR / "cluster_analysis_main.png"
+OUT_MAIN_PDF = OUT_DIR / "cluster_analysis_main.pdf"
+OUT_SUPP_PNG = OUT_DIR / "cluster_analysis_supplement.png"
+OUT_SUPP_PDF = OUT_DIR / "cluster_analysis_supplement.pdf"
+OUT_PROFILE = OUT_DIR / "cluster_profiles.csv"
+OUT_K_DIAGNOSTICS = OUT_DIR / "cluster_k_diagnostics.csv"
+OUT_K_FIG_PNG = OUT_DIR / "cluster_k_diagnostics.png"
+OUT_K_FIG_PDF = OUT_DIR / "cluster_k_diagnostics.pdf"
 
 
 # ── STYLE ─────────────────────────────────────────────────────────────────────
@@ -68,10 +78,10 @@ GRID = "#F2F2F2"
 
 # Group colours
 G_COLORS = {
-    0: "#C0392B",   # Group I   — Rapid marginals
-    1: "#2980B9",   # Group II  — Slow compact bright
-    2: "#27AE60",   # Group III — Dominant elongated
-    3: "#8E44AD",   # Group IV  — Fast extended
+    0: "#C0392B",
+    1: "#2980B9",
+    2: "#27AE60",
+    3: "#8E44AD",
     4: "#D68910",
     5: "#117864",
 }
@@ -478,7 +488,7 @@ fig.legend(
     labelspacing=0.3,
 )
 
-# ── Panel b: apparent motion proxy vs duration ────────────────────────────────
+# ── Panel b: mean streak length vs duration ──────────────────────────────────
 style_axis(ax_b, "#FAFAFA")
 top_bar(ax_b, INK)
 

@@ -18,10 +18,13 @@ Fixes:
   - Object-level orientation uses axial circular mean.
 """
 
+import argparse
+import os
 from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.colors import LinearSegmentedColormap
@@ -30,13 +33,21 @@ from scipy import stats
 
 
 # ── PATHS ─────────────────────────────────────────────────────────────────────
-CSV_PATH = Path("annotations_with_metrics.csv")
+DATA_ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--csv", type=Path,
+                    default=DATA_ROOT / "derived" / "annotations_with_metrics.csv")
+parser.add_argument("--output-dir", type=Path,
+                    default=DATA_ROOT / "generated_figures")
+args = parser.parse_args()
+CSV_PATH = args.csv.resolve()
+OUT_DIR = args.output_dir.resolve()
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-OUT_MAIN_PNG = Path("correlation_analysis_main.png")
-OUT_MAIN_PDF = Path("correlation_analysis_main.pdf")
-
-OUT_SUPP_PNG = Path("correlation_matrices_supplement.png")
-OUT_SUPP_PDF = Path("correlation_matrices_supplement.pdf")
+OUT_MAIN_PNG = OUT_DIR / "correlation_analysis_main.png"
+OUT_MAIN_PDF = OUT_DIR / "correlation_analysis_main.pdf"
+OUT_SUPP_PNG = OUT_DIR / "correlation_matrices_supplement.png"
+OUT_SUPP_PDF = OUT_DIR / "correlation_matrices_supplement.pdf"
 
 
 # ── STYLE ─────────────────────────────────────────────────────────────────────

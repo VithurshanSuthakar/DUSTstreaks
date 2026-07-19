@@ -8,6 +8,10 @@
 #   pip install torch==2.1.0+cpu torchvision==0.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
 #   pip install -r requirements.txt
 
+# Required to resolve the pinned +cpu PyTorch wheels when this file is used
+# directly or through environment.yml.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 addict==2.4.0
 astropy==5.2.2
 certifi==2022.12.7
@@ -67,6 +71,5 @@ zipp==3.20.2
 
 # mmdet was installed as an editable install from this exact commit, NOT
 # from the mmdet PyPI package. This pins the exact source used to produce
-# the paper's results -- confirm whether this commit matches the v3.3.0
-# tag before citing "MMDetection 3.3.0" in the paper without qualification.
+# the paper's results. Commit 44ebd17 is the MMDetection v3.3.0 tag.
 git+https://github.com/open-mmlab/mmdetection.git@44ebd17b145c2372c4b700bfb9cb20dbd28ab64a#egg=mmdet

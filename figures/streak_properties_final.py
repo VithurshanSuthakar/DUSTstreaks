@@ -4,9 +4,13 @@ Each panel has a cohesive identity: tinted background, gradient fill,
 polished annotations, and a thin colored top accent bar.
 """
 
+import argparse
+import os
+
 import pandas as pd
 import numpy as np
 import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from matplotlib.ticker import MaxNLocator, MultipleLocator
@@ -15,9 +19,18 @@ from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde
 from pathlib import Path
 
-CSV_PATH = "annotations_with_metrics.csv"
-OUT_PNG  = Path("streak_properties_final.png")
-OUT_PDF  = Path("streak_properties_final.pdf")
+DATA_ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--csv", type=Path,
+                    default=DATA_ROOT / "derived" / "annotations_with_metrics.csv")
+parser.add_argument("--output-dir", type=Path,
+                    default=DATA_ROOT / "generated_figures")
+args = parser.parse_args()
+CSV_PATH = args.csv.resolve()
+OUT_DIR = args.output_dir.resolve()
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+OUT_PNG = OUT_DIR / "streak_properties_final.png"
+OUT_PDF = OUT_DIR / "streak_properties_final.pdf"
 
 PT_PANEL = 8
 PT_LABEL = 6.5
@@ -297,4 +310,4 @@ ax_c.text(-0.20, 1.11, "c", transform=ax_c.transAxes,
 # ── SAVE ──────────────────────────────────────────────────────────────────────
 fig.savefig(OUT_PNG, dpi=300, bbox_inches="tight")
 fig.savefig(OUT_PDF, bbox_inches="tight")
-print(f"Saved → {OUT_PNG}")
+print(f"Saved -> {OUT_PNG}")

@@ -6,6 +6,9 @@ Fixes vs v3:
   - Panel a: y-label clarified to "Bounding boxes / min"
 """
 
+import argparse
+import os
+
 import pandas as pd
 import numpy as np
 import matplotlib
@@ -19,9 +22,18 @@ from matplotlib.patches import Patch
 from pathlib import Path
 from scipy.stats import spearmanr
 
-CSV_PATH = "annotations_with_metrics.csv"
-OUT_PNG  = Path("temporal_analysis.png")
-OUT_PDF  = Path("temporal_analysis.pdf")
+DATA_ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--csv", type=Path,
+                    default=DATA_ROOT / "derived" / "annotations_with_metrics.csv")
+parser.add_argument("--output-dir", type=Path,
+                    default=DATA_ROOT / "generated_figures")
+args = parser.parse_args()
+CSV_PATH = args.csv.resolve()
+OUT_DIR = args.output_dir.resolve()
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+OUT_PNG = OUT_DIR / "temporal_analysis.png"
+OUT_PDF = OUT_DIR / "temporal_analysis.pdf"
 
 PT_PANEL = 9
 PT_LABEL = 7.5

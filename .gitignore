@@ -14,6 +14,9 @@ env/
 work_dirs/
 results/
 outputs/
+generated_folds/
+generated_figures/
+reproduced_results/
 *.pth
 *.pt
 *.ckpt

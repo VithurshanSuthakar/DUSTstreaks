@@ -10,7 +10,7 @@ REM  NOTE: Because the best checkpoint was selected based on val mAP, these
 REM  metrics are optimistic (val was seen during checkpoint selection).
 REM  Treat these as indicative only; the k-fold results are the publishable ones.
 REM
-REM  Run from streakdetection root (streak_det env activated):
+REM  Run from the code-repository root (streak_det env activated):
 REM      evaluation\quick_eval_existing.bat
 REM ============================================================================
 

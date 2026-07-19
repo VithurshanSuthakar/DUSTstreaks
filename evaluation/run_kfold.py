@@ -4,15 +4,18 @@ run_kfold.py
 Orchestrates 5-fold cross-validation training and evaluation for all
 RSO streak detection models.  Replaces run_kfold.bat.
 
-Usage (from streakdetection root, streak_det env activated):
-    python kfold\run_kfold.py --model yolox
-    python kfold\run_kfold.py --model retinanet
-    python kfold\run_kfold.py --model fcos
-    python kfold\run_kfold.py --model fasterrcnn
-    python kfold\run_kfold.py --model all
+Usage (from the code-repository root, streak_det env activated):
+    python evaluation/run_kfold.py --model yolox
+    python evaluation/run_kfold.py --model retinanet
+    python evaluation/run_kfold.py --model fcos
+    python evaluation/run_kfold.py --model fasterrcnn
+    python evaluation/run_kfold.py --model all
 
 To run a single specific fold (e.g. for resuming after a crash):
-    python kfold\run_kfold.py --model yolox --fold 2
+    python evaluation/run_kfold.py --model yolox --fold 2
+
+Set DUSTSTREAK_ROOT to the extracted dataset directory. The code and data
+roots are intentionally separate so the Zenodo archive can be used directly.
 """
 
 import argparse
@@ -22,14 +25,22 @@ import sys
 from pathlib import Path
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
-ROOT        = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+REPO_ROOT   = Path(__file__).resolve().parents[1]
+DATA_ROOT   = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
 MMDET_TRAIN = Path(os.environ.get("MMDET_TRAIN", "tools/train.py")).resolve()
-ANNOT_DIR   = ROOT / "annotations" / "kfold"
-IMG_DIR     = ROOT / "preprocessed_images"
-WORK_ROOT   = ROOT / "work_dirs"
-KFOLD_DIR   = ROOT / "kfold"
-CONFIG_DIR  = ROOT / "configs"
-RESULTS_DIR = KFOLD_DIR / "results"
+ANNOT_DIR   = Path(os.environ.get(
+    "DUSTSTREAK_ANNOTATION_DIR", DATA_ROOT / "annotations")) / "kfold"
+IMG_DIR     = Path(os.environ.get(
+    "DUSTSTREAK_IMAGE_DIR", DATA_ROOT / "images"))
+WORK_ROOT   = Path(os.environ.get(
+    "DUSTSTREAK_WORK_DIR", DATA_ROOT / "work_dirs"))
+PRETRAIN_ROOT = Path(os.environ.get("DUSTSTREAK_PRETRAIN_DIR", DATA_ROOT))
+CONFIG_DIR  = REPO_ROOT / "configs"
+EVAL_SCRIPT = REPO_ROOT / "evaluation" / "evaluate_checkpoint.py"
+AGG_SCRIPT  = REPO_ROOT / "evaluation" / "aggregate_kfold_results.py"
+RESULTS_DIR = Path(os.environ.get(
+    "DUSTSTREAK_BEST_RESULTS_DIR",
+    DATA_ROOT / "reproduced_results" / "best_checkpoint"))
 
 N_FOLDS = 5
 
@@ -37,28 +48,28 @@ N_FOLDS = 5
 MODELS = {
     "yolox": {
         "config":   CONFIG_DIR / "yolox_streak.py",
-        "pretrain": ROOT / "yolox_tiny_pretrained.pth",
+        "pretrain": PRETRAIN_ROOT / "yolox_tiny_pretrained.pth",
     },
     "retinanet": {
         "config":   CONFIG_DIR / "retinanet_streak.py",
-        "pretrain": ROOT / "retinanet_pretrained.pth",
+        "pretrain": PRETRAIN_ROOT / "retinanet_pretrained.pth",
     },
     "fcos": {
         "config":   CONFIG_DIR / "fcos_streak.py",
-        "pretrain": ROOT / "fcos_pretrained.pth",
+        "pretrain": PRETRAIN_ROOT / "fcos_pretrained.pth",
     },
     "fasterrcnn": {
         "config":   CONFIG_DIR / "fasterrcnn_streak.py",
-        "pretrain": ROOT / "faster_rcnn_r50_fpn_pretrained.pth",
+        "pretrain": PRETRAIN_ROOT / "faster_rcnn_r50_fpn_pretrained.pth",
     },
 }
 
 
 def run(cmd: list, label: str):
     """Run a subprocess, printing its output live. Exits on failure."""
-    print(f"\n{'─'*64}")
+    print(f"\n{'-'*64}")
     print(f"  {label}")
-    print(f"{'─'*64}")
+    print(f"{'-'*64}")
     print("CMD:", " ".join(str(c) for c in cmd), "\n")
     result = subprocess.run(cmd)
     if result.returncode != 0:
@@ -124,9 +135,8 @@ def train_fold(model_key: str, fold: int):
     print(f"\nBest checkpoint: {best_ckpt.name}")
 
     # ── Evaluation ────────────────────────────────────────────────────────────
-    eval_script = KFOLD_DIR / "evaluate_checkpoint.py"
     run([
-        sys.executable, str(eval_script),
+        sys.executable, str(EVAL_SCRIPT),
         "--config",  str(cfg),
         "--ckpt",    str(best_ckpt),
         "--ann",     str(test_ann),
@@ -152,20 +162,20 @@ def main():
     print(f"Results: {RESULTS_DIR}\n")
 
     for model_key in models_to_run:
-        print(f"\n{'═'*64}")
+        print(f"\n{'='*64}")
         print(f"  MODEL: {model_key.upper()}")
-        print(f"{'═'*64}")
+        print(f"{'='*64}")
         for fold in folds_to_run:
             train_fold(model_key, fold)
 
     # ── Aggregate if all done ─────────────────────────────────────────────────
     if args.model == "all" and args.fold is None:
-        agg_script = KFOLD_DIR / "aggregate_kfold_results.py"
-        if agg_script.exists():
-            run([sys.executable, str(agg_script)],
+        if AGG_SCRIPT.exists():
+            run([sys.executable, str(AGG_SCRIPT),
+                 "--results-dir", str(RESULTS_DIR)],
                 label="Aggregating all k-fold results")
 
-    print("\n✓ Done.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

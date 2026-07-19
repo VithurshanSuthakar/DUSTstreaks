@@ -1,4 +1,4 @@
-"""Prepare the released five-fold image-level partitions.
+"""Generate five-fold image-level partitions from the base annotations.
 
 This script pools train.json and val.json and partitions the resulting
 625 images into five folds. Numeric identifiers extracted from
@@ -6,13 +6,13 @@ Image_Sequence_<seq_id>.png are image sequence identifiers, not RSO
 transit identifiers. The generated folds therefore separate images but
 do not enforce transit-level grouping.
 
-The fold files supplied in the public data deposit are the exact
-image-level partitions used for the reported detector benchmark. Use
-those files to reproduce the paper's results; rerunning this script is
-not guaranteed to recreate the same assignments because the split
-depends on the pooled image ordering.
+The fold files supplied in the public data deposit are the authoritative
+partitions used for the reported detector benchmark. This utility documents
+the splitting procedure, but rerunning it is not guaranteed to recreate those
+assignments because GroupKFold depends on the pooled image ordering. Generated
+folds must not be paired with the released checkpoints or result JSON files.
 
-Outputs  (written to  annotations/kfold/):
+Outputs (written to ``generated_folds/`` by default):
     fold_0_train.json  fold_0_test.json
     fold_1_train.json  fold_1_test.json
     ...
@@ -22,9 +22,14 @@ Outputs  (written to  annotations/kfold/):
 Run from the DUSTstreaks repository root:
     python training/prepare_kfold_splits.py
 
+Use ``--force`` only when intentionally replacing an existing generated
+output directory. The authoritative Zenodo ``annotations/kfold/`` directory
+is never the default output location.
+
 Requirements: scikit-learn (pip install scikit-learn)
 """
 
+import argparse
 import json
 import os
 import re
@@ -37,10 +42,6 @@ from sklearn.model_selection import GroupKFold
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
 ROOT       = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
-ANNOT_DIR  = ROOT / "annotations"
-TRAIN_JSON = ANNOT_DIR / "train.json"
-VAL_JSON   = ANNOT_DIR / "val.json"
-OUT_DIR    = ANNOT_DIR / "kfold"
 N_FOLDS    = 5
 
 # ── Image-sequence-ID extraction ───────────────────────────────────────────────
@@ -63,7 +64,7 @@ def extract_sequence_id(filename: str) -> str:
 
 # ── Load & pool ────────────────────────────────────────────────────────────────
 def load_coco(path: Path) -> dict:
-    with open(path) as f:
+    with open(path, encoding="utf-8-sig") as f:
         return json.load(f)
 
 
@@ -127,9 +128,34 @@ def write_json(obj: dict, path: Path):
 
 # ── Main ───────────────────────────────────────────────────────────────────────
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--annotations-dir", type=Path, default=ROOT / "annotations",
+        help="directory containing train.json and val.json",
+    )
+    parser.add_argument(
+        "--output-dir", type=Path, default=ROOT / "generated_folds",
+        help="directory for newly generated folds",
+    )
+    parser.add_argument(
+        "--force", action="store_true",
+        help="allow writing into a non-empty output directory",
+    )
+    args = parser.parse_args()
+    annotation_dir = args.annotations_dir.resolve()
+    train_json_path = annotation_dir / "train.json"
+    val_json_path = annotation_dir / "val.json"
+    out_dir = args.output_dir.resolve()
+
+    if out_dir.exists() and any(out_dir.iterdir()) and not args.force:
+        sys.exit(
+            f"Refusing to write into non-empty directory: {out_dir}\n"
+            "Choose a new --output-dir or pass --force intentionally."
+        )
+
     print("Loading annotations …")
-    coco_train = load_coco(TRAIN_JSON)
-    coco_val   = load_coco(VAL_JSON)
+    coco_train = load_coco(train_json_path)
+    coco_val   = load_coco(val_json_path)
 
     print(f"  train.json : {len(coco_train['images'])} images, "
           f"{len(coco_train['annotations'])} annotations")
@@ -142,7 +168,7 @@ def main():
     print(f"  Pool       : {n_total} images, {len(pool['annotations'])} annotations")
 
     # Save full pool for reference
-    write_json(pool, OUT_DIR / "pool.json")
+    write_json(pool, out_dir / "pool.json")
 
     # ── Build image-sequence groups for GroupKFold ─────────────────────────────
     image_ids = [im["id"]           for im in pool["images"]]
@@ -182,8 +208,8 @@ def main():
         train_json = build_fold_json(pool, train_ids)
         test_json  = build_fold_json(pool, test_ids)
 
-        write_json(train_json, OUT_DIR / f"fold_{fold}_train.json")
-        write_json(test_json,  OUT_DIR / f"fold_{fold}_test.json")
+        write_json(train_json, out_dir / f"fold_{fold}_train.json")
+        write_json(test_json,  out_dir / f"fold_{fold}_test.json")
 
         fold_summary.append({
             "fold":          fold,
@@ -199,7 +225,7 @@ def main():
     for s in fold_summary:
         print(f"{s['fold']:>4}  {s['train_images']:>12}  {s['test_images']:>11}  "
               f"{s['train_sequences']:>15}  {s['test_sequences']:>14}")
-    print("\nDone. Fold JSONs written to:", OUT_DIR)
+    print("\nDone. Generated fold JSONs written to:", out_dir)
 
 
 if __name__ == "__main__":

@@ -10,10 +10,16 @@ default_scope = 'mmdet'
 
 # ── Paths ──
 PROJECT_ROOT = os.path.abspath(os.environ.get('DUSTSTREAK_ROOT', '.'))
-ANNOT_DIR   = os.path.join(PROJECT_ROOT, 'annotations')
-IMAGE_DIR   = os.path.join(PROJECT_ROOT, 'preprocessed_images')
-PRETRAIN    = os.path.join(PROJECT_ROOT, 'yolox_tiny_pretrained.pth')
-WORK_DIR    = os.path.join(PROJECT_ROOT, 'work_dirs', 'yolox_streak')
+ANNOT_DIR = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_ANNOTATION_DIR', os.path.join(PROJECT_ROOT, 'annotations')))
+IMAGE_DIR = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_IMAGE_DIR', os.path.join(PROJECT_ROOT, 'images')))
+WORK_ROOT = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_WORK_DIR', os.path.join(PROJECT_ROOT, 'work_dirs')))
+PRETRAIN = os.path.abspath(os.environ.get(
+    'DUSTSTREAK_YOLOX_PRETRAIN',
+    os.path.join(PROJECT_ROOT, 'yolox_tiny_pretrained.pth')))
+WORK_DIR = os.path.join(WORK_ROOT, 'yolox_streak')
 
 # ── Settings ──
 num_classes     = 1

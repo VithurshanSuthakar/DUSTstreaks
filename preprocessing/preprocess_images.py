@@ -111,7 +111,7 @@ def build_master_bias(bias_dir: str, save_dir: str) -> np.ndarray:
 
     os.makedirs(save_dir, exist_ok=True)
     np.save(save_path, master_bias)
-    print(f"  Master bias saved → {save_path}")
+    print(f"  Master bias saved -> {save_path}")
     print(f"  Bias stats — min: {master_bias.min():.1f}, "
           f"max: {master_bias.max():.1f}, "
           f"mean: {master_bias.mean():.1f}")
@@ -176,7 +176,7 @@ def build_master_flat(flat_dir: str, master_bias: np.ndarray, save_dir: str) -> 
 
     os.makedirs(save_dir, exist_ok=True)
     np.save(save_path, master_flat)
-    print(f"  Master flat saved → {save_path}")
+    print(f"  Master flat saved -> {save_path}")
     print(f"  Flat stats — min: {master_flat.min():.4f}, "
           f"max: {master_flat.max():.4f}, "
           f"mean: {master_flat.mean():.4f}")
@@ -350,19 +350,19 @@ def main():
     ok_count  = (df_out["status"] == "ok").sum()
     err_count = (df_out["status"] != "ok").sum()
 
-    print(f"\n{'─'*50}")
+    print(f"\n{'-'*50}")
     print(f"  Processed successfully  : {ok_count}")
     print(f"  Errors                  : {err_count}")
     print(f"  Skipped (no annotation) : {len(skipped)}")
     print(f"  Output directory        : {OUTPUT_DIR}")
     print(f"  Master frames saved to  : {MASTER_DIR}")
     print(f"  Summary CSV             : {summary_path}")
-    print(f"{'─'*50}\n")
+    print(f"{'-'*50}\n")
 
     if err_count > 0:
         print("Images with errors:")
         for _, row in df_out[df_out["status"] != "ok"].iterrows():
-            print(f"  {row['original_file']} → {row['status']}")
+            print(f"  {row['original_file']} -> {row['status']}")
 
 
 # ─────────────────────────────────────────────
@@ -414,7 +414,7 @@ def visualize_sample(science_path: str):
     preview_path = os.path.join(MASTER_DIR, "calibration_preview.png")
     plt.savefig(preview_path, dpi=150, bbox_inches="tight")
     plt.show()
-    print(f"Preview saved → {preview_path}")
+    print(f"Preview saved -> {preview_path}")
 
 
 if __name__ == "__main__":

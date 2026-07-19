@@ -7,29 +7,33 @@ Hybrid qualitative detector-comparison figure for the DUSTstreaks paper.
             transit per group, selected as the transit nearest its group
             centroid in standardised feature space (deterministic).
   Columns : Ground truth + each detector's predictions at its paper
-            operating point (best-F1 threshold, final-epoch checkpoint).
+            operating point (retrospective best-F1 threshold, final-epoch
+            checkpoint).
 
 Rigor safeguards:
-  * Each transit is rendered using the CV fold in which it was a TEST
-    sample, so no detection is shown on a training image.
-  * Boxes are colour-coded TP (matched, IoU>=0.5) / FP / duplicate / FN,
-    with score and IoU annotated, so honest failures are visible.
+  * Each displayed image is rendered using the CV fold in which that image
+    was a TEST sample, so no detection is shown on a training image.
+  * Boxes are colour-coded TP (matched, IoU>=0.5), FP, or FN so failures
+    remain visible without unreadable score labels.
 
 Layout:
   * Fixed square crop per row centred on the GT streak, sized to contain
     the full GT extent, so all cells share aspect ratio and tile flush
     (no letterboxing) with consistent scale.
 
-Run from the streakdetection root (streak_det env active):
-    python kfold/qualitative_detection_figure.py            # full render
-    python kfold/qualitative_detection_figure.py --dry-run  # selection only
+Run from the code-repository root (streak_det env active), with
+DUSTSTREAK_ROOT set to the extracted Zenodo dataset directory:
+    python figures/qualitative_detection_figure.py            # full render
+    python figures/qualitative_detection_figure.py --dry-run  # selection only
+    python figures/qualitative_detection_figure.py --reselect # select afresh
 
 Outputs:
-    kfold/figures_final_epoch/qualitative_detection.pdf / .png
-    kfold/qualitative_selection.csv
+    generated_figures/qualitative_detection.pdf / .png
+    generated_figures/qualitative_selection.csv
 """
 
 import argparse
+import gc
 import json
 import os
 import re
@@ -37,9 +41,14 @@ import sys
 import warnings
 from pathlib import Path
 
+# Avoid joblib's Windows physical-core probe, which can emit a harmless
+# CreateProcess traceback in restricted or CPU-only environments.
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
+
 import numpy as np
 import pandas as pd
 import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 from matplotlib.lines import Line2D
@@ -49,18 +58,28 @@ from sklearn.cluster import KMeans
 warnings.filterwarnings("ignore")
 
 # -- PATHS --------------------------------------------------------------------
-# Set DUSTSTREAK_ROOT to the project directory containing the dataset,
-# annotations, configs, checkpoints, and evaluation results.
-ROOT        = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
-CSV_PATH    = ROOT / "annotations_with_metrics.csv"
-IMG_DIR     = ROOT / "preprocessed_images"
-CONFIG_DIR  = ROOT / "configs"
-WORK_ROOT   = ROOT / "work_dirs"
-KFOLD_DIR   = ROOT / "kfold"
-ANNOT_KFOLD = ROOT / "annotations" / "kfold"
-RESULTS_DIR = KFOLD_DIR / "results_final_epoch"
-OUT_DIR     = KFOLD_DIR / "figures_final_epoch"
-OUT_SEL_CSV = KFOLD_DIR / "qualitative_selection.csv"
+# Set DUSTSTREAK_ROOT to the extracted dataset directory. Configuration files
+# remain relative to this code repository.
+REPO_ROOT   = Path(__file__).resolve().parents[1]
+DATA_ROOT   = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+CSV_PATH    = Path(os.environ.get(
+    "DUSTSTREAK_METRICS_CSV",
+    DATA_ROOT / "derived" / "annotations_with_metrics.csv"))
+IMG_DIR     = Path(os.environ.get(
+    "DUSTSTREAK_IMAGE_DIR", DATA_ROOT / "images"))
+CONFIG_DIR  = REPO_ROOT / "configs"
+WORK_ROOT   = Path(os.environ.get(
+    "DUSTSTREAK_WORK_DIR", DATA_ROOT / "work_dirs"))
+WEIGHTS_ROOT = Path(os.environ.get(
+    "DUSTSTREAK_WEIGHTS_DIR", DATA_ROOT / "weights"))
+ANNOT_KFOLD = DATA_ROOT / "annotations" / "kfold"
+RESULTS_DIR = Path(os.environ.get(
+    "DUSTSTREAK_RESULTS_DIR", DATA_ROOT / "results" / "results_final_epoch"))
+OUT_DIR     = Path(os.environ.get(
+    "DUSTSTREAK_FIGURE_DIR", DATA_ROOT / "generated_figures"))
+OUT_SEL_CSV = OUT_DIR / "qualitative_selection.csv"
+OUT_SUMMARY_CSV = OUT_DIR / "qualitative_detection_summary.csv"
+PAPER_SELECTION = Path(__file__).with_name("qualitative_selection.csv")
 
 N_FOLDS = 5
 IOU_THR = 0.5
@@ -89,7 +108,6 @@ matplotlib.rcParams.update({
 C_GT  = "#00E5FF"
 C_TP  = "#39FF14"
 C_FP  = "#FF3B3B"
-C_DUP = "#FF8C00"
 C_FN  = "#FFB300"
 
 
@@ -151,30 +169,43 @@ def build_clusters():
     return df, agg
 
 
-# == Part 2 - map each transit to its TEST fold ===============================
+# == Part 2 - map each image sequence to its TEST fold ========================
 def seq_from_filename(fname):
     m = re.search(r"(\d+)", Path(fname).stem)
     return int(m.group(1)) if m else None
 
 
-def build_transit_fold_map(df):
-    seq2tid = dict(zip(df["seq_id"], df["transit_id"]))
-    tid_fold = {}
+def build_sequence_fold_map():
+    """Return the released test fold containing each image sequence.
+
+    The partitions are image-level, so a transit can span multiple folds.
+    Mapping the displayed image rather than the transit avoids assigning a
+    representative example to the wrong checkpoint.
+    """
+    seq_fold = {}
     for k in range(N_FOLDS):
         test_json = ANNOT_KFOLD / f"fold_{k}_test.json"
         if not test_json.exists():
             print(f"[WARN] missing {test_json}")
             continue
-        coco = json.loads(test_json.read_text())
+        coco = json.loads(test_json.read_text(encoding="utf-8-sig"))
         for img in coco["images"]:
-            tid = seq2tid.get(seq_from_filename(img["file_name"]))
-            if tid is not None:
-                tid_fold[tid] = k
-    return tid_fold
+            seq_id = seq_from_filename(img["file_name"])
+            if seq_id is not None:
+                if seq_id in seq_fold:
+                    raise ValueError(
+                        f"image sequence {seq_id} occurs in more than one test fold"
+                    )
+                seq_fold[seq_id] = k
+    return seq_fold
 
 
 def load_coco_index(fold):
-    coco = json.loads((ANNOT_KFOLD / f"fold_{fold}_test.json").read_text())
+    coco = json.loads(
+        (ANNOT_KFOLD / f"fold_{fold}_test.json").read_text(
+            encoding="utf-8-sig"
+        )
+    )
     id2name = {im["id"]: im["file_name"] for im in coco["images"]}
     id2seq  = {im["id"]: seq_from_filename(im["file_name"]) for im in coco["images"]}
     gts = {}
@@ -184,11 +215,56 @@ def load_coco_index(fold):
     return {id2seq[i]: (id2name[i], gts.get(i, [])) for i in id2name}
 
 
-# == Part 3 - selection =======================================================
-def select_targets(df, agg, tid_fold):
+def load_paper_targets(df, agg, seq_fold, selection_path):
+    """Load the exact examples used for the manuscript figure."""
+    selected = pd.read_csv(selection_path)
+    roman = ["I", "II", "III", "IV", "V", "VI"]
     targets = []
+    for _, row in selected.iterrows():
+        group_text = str(row["group"]).strip().replace("Group ", "")
+        group = roman.index(group_text) if group_text in roman else int(group_text)
+        tid = int(row["transit_id"])
+        fold = int(row["fold"])
+        seq_id = int(row["seq_id"])
+
+        actual_fold = seq_fold.get(seq_id)
+        if actual_fold != fold:
+            raise ValueError(
+                f"pinned sequence {seq_id} is assigned to fold {actual_fold}, "
+                f"not fold {fold}"
+            )
+        membership = agg.loc[agg["transit_id"] == tid, "group"]
+        if membership.empty or int(membership.iloc[0]) != group:
+            raise ValueError(
+                f"pinned transit {tid} is not in expected group {group_text}"
+            )
+        idx = load_coco_index(fold)
+        if seq_id not in idx:
+            raise ValueError(f"pinned sequence {seq_id} is absent from fold {fold}")
+        fname, gt = idx[seq_id]
+        targets.append(dict(
+            group=group,
+            transit_id=tid,
+            fold=fold,
+            seq_id=seq_id,
+            file_name=fname,
+            gt=gt,
+            centroid_dist=float(row["centroid_dist"]),
+        ))
+    return targets
+
+
+# == Part 3 - selection =======================================================
+def select_targets(df, agg, seq_fold):
+    targets = []
+    eligible_transits = set(
+        df.loc[df["seq_id"].isin(seq_fold), "transit_id"].dropna()
+    )
     for g in range(N_CLUSTERS):
-        cand = agg[(agg["group"] == g) & agg["transit_id"].isin(tid_fold)]
+        cand = agg[
+            (agg["group"] == g)
+            & agg["transit_id"].isin(eligible_transits)
+        ]
         cand = cand.dropna(subset=["centroid_dist"]).sort_values("centroid_dist")
         if cand.empty:
             print(f"[WARN] no test-fold transit for group {g}")
@@ -196,12 +272,14 @@ def select_targets(df, agg, tid_fold):
         selected = None
         for _, candidate in cand.iterrows():
             tid = int(candidate["transit_id"])
-            fold = tid_fold[tid]
-            idx = load_coco_index(fold)
             rows = df[df["transit_id"] == tid]
             med_snr = rows["snr"].median()
             rows = rows.assign(_d=(rows["snr"] - med_snr).abs()).sort_values("_d")
             for seq_id in rows["seq_id"]:
+                fold = seq_fold.get(seq_id)
+                if fold is None:
+                    continue
+                idx = load_coco_index(fold)
                 if seq_id not in idx:
                     continue
                 fname, gt = idx[seq_id]
@@ -248,7 +326,9 @@ def match(preds, scores, gts, thr=IOU_THR):
                 best_iou, best_j = v, j
         if best_iou >= thr:
             if best_j in matched:
-                out.append((preds[i], float(scores[i]), "dup", float(best_iou)))
+                # A second prediction for an already matched annotation is an
+                # unmatched prediction and therefore a false positive.
+                out.append((preds[i], float(scores[i]), "fp", float(best_iou)))
             else:
                 matched.add(best_j)
                 out.append((preds[i], float(scores[i]), "tp", float(best_iou)))
@@ -258,6 +338,15 @@ def match(preds, scores, gts, thr=IOU_THR):
 
 
 def find_final_ckpt(model_key, fold):
+    released = sorted((WEIGHTS_ROOT / model_key).glob(f"fold_{fold}-*.pth"))
+    if len(released) == 1:
+        return released[0]
+    if len(released) > 1:
+        raise RuntimeError(
+            f"multiple released checkpoints for {model_key} fold {fold}: "
+            f"{released}"
+        )
+
     d = WORK_ROOT / f"{model_key}_fold_{fold}"
     exact = d / "epoch_50.pth"
     if exact.exists():
@@ -265,14 +354,17 @@ def find_final_ckpt(model_key, fold):
     cands = [(int(re.match(r"epoch_(\d+)\.pth", p.name).group(1)), p)
              for p in d.glob("epoch_*.pth") if re.match(r"epoch_(\d+)\.pth", p.name)]
     if not cands:
-        raise FileNotFoundError(f"no epoch_*.pth in {d}")
+        raise FileNotFoundError(
+            f"no checkpoint for {model_key} fold {fold} in "
+            f"{WEIGHTS_ROOT / model_key} or {d}"
+        )
     return max(cands)[1]
 
 
 def best_f1_threshold(model_key, fold):
     j = RESULTS_DIR / f"{model_key}_fold_{fold}.json"
     if j.exists():
-        return json.loads(j.read_text())["best_f1"]["threshold"]
+        return json.loads(j.read_text(encoding="utf-8-sig"))["best_f1"]["threshold"]
     return FALLBACK_THR
 
 
@@ -306,7 +398,7 @@ def draw_cell(ax, gray, crop, gt, dets, title=None, row_label=None):
                               np.array([d[1] for d in dets]) if dets else np.array([]),
                               gt)
         for box, score, status, iou in dets:
-            col = {"tp": C_TP, "dup": C_DUP, "fp": C_FP}[status]
+            col = {"tp": C_TP, "fp": C_FP}[status]
             ax.add_patch(Rectangle((box[0], box[1]), box[2]-box[0], box[3]-box[1],
                                    fill=False, edgecolor=col, linewidth=1.4))
 
@@ -327,14 +419,27 @@ def draw_cell(ax, gray, crop, gt, dets, title=None, row_label=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument(
+        "--reselect", action="store_true",
+        help="select new centroid-near examples instead of the pinned paper set",
+    )
+    ap.add_argument(
+        "--selection-file", type=Path, default=PAPER_SELECTION,
+        help="CSV containing the exact manuscript examples",
+    )
     ap.add_argument("--device", default="cpu")
     args = ap.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     print("Clustering ...")
     df, agg = build_clusters()
-    tid_fold = build_transit_fold_map(df)
-    targets = select_targets(df, agg, tid_fold)
+    seq_fold = build_sequence_fold_map()
+    if args.reselect:
+        targets = select_targets(df, agg, seq_fold)
+    else:
+        targets = load_paper_targets(
+            df, agg, seq_fold, args.selection_file.resolve()
+        )
 
     sel = pd.DataFrame([{k: t[k] for k in
                         ("group", "transit_id", "fold", "seq_id",
@@ -370,6 +475,7 @@ def main():
                              figsize=(2.0 * n_cols, 2.15 * n_rows),
                              squeeze=False)
 
+    summary_rows = []
     for r, t in enumerate(targets):
         img_path = IMG_DIR / t["file_name"]
         if not img_path.exists():
@@ -400,9 +506,33 @@ def main():
             boxes  = pi.bboxes.cpu().numpy()
             scores = pi.scores.cpu().numpy()
             keep = scores >= thr
-            m, _ = match(boxes[keep].tolist(), scores[keep], gt)
+            m, matched_gt = match(boxes[keep].tolist(), scores[keep], gt)
+            summary_rows.append({
+                "group": GROUP_NAMES[t["group"]].replace("Group ", ""),
+                "transit_id": t["transit_id"],
+                "fold": t["fold"],
+                "seq_id": t["seq_id"],
+                "model": name,
+                "confidence_threshold": thr,
+                "gt": len(gt),
+                "tp": sum(status == "tp" for _, _, status, _ in m),
+                "fp": sum(status == "fp" for _, _, status, _ in m),
+                "fn": len(gt) - len(matched_gt),
+            })
             draw_cell(axes[r][c], gray, crop, gt, m,
                       title=(name if r == 0 else None))
+
+        # The corrected examples span several folds. Retain models only while
+        # the next row uses the same fold so CPU-only rendering does not keep
+        # every model-fold checkpoint resident in memory.
+        next_fold = targets[r + 1]["fold"] if r + 1 < len(targets) else None
+        if next_fold != t["fold"]:
+            cache.clear()
+            del model
+            gc.collect()
+
+    pd.DataFrame(summary_rows).to_csv(OUT_SUMMARY_CSV, index=False)
+    print(f"Detection summary written -> {OUT_SUMMARY_CSV}")
 
     handles = [
         Line2D([0], [0], color=C_GT,  lw=1.6, label="Ground truth"),

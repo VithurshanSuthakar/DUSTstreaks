@@ -11,15 +11,16 @@ reports per-image and aggregate detection metrics:
 
 Matching rule: greedy, confidence-descending; IoU threshold 0.5 (COCO standard).
 
-Usage (run from streakdetection root, streak_det conda env):
-    python kfold/evaluate_checkpoint.py ^
+Usage (run from the code-repository root, streak_det conda env):
+    python evaluation/evaluate_checkpoint.py ^
         --config  configs/yolox_streak.py ^
-        --ckpt    work_dirs/yolox_streak/best_coco_bbox_mAP_epoch_50.pth ^
+        --ckpt    weights/yolox/fold_0-<hash>.pth ^
         --ann     annotations/kfold/fold_0_test.json ^
-        --out     kfold/results/yolox_fold_0.json
+        --img-dir images ^
+        --out     reproduced_results/yolox_fold_0.json
 
 Optional flags:
-    --img-dir   Path to image directory (default: config value, usually preprocessed_images)
+    --img-dir   Path to image directory (the release uses images/)
     --iou-thr   IoU threshold for a match (default: 0.5)
     --device    cpu or cuda:0  (default: cpu)
 """
@@ -260,7 +261,7 @@ def evaluate(args):
               f"(TP={r['tp']} FP={r['fp']} FN={r['fn']})  "
               f"@ thr={r['threshold']:.4f}")
 
-    print("\n── Results ────────────────────────────────────────────────────────")
+    print("\n-- Results -------------------------------------------------------")
     print_row("Best-F1 threshold",  best)
     print_row(f"Fixed thr ({fixed_thr})", fixed)
 
@@ -281,7 +282,7 @@ def evaluate(args):
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w") as f:
         json.dump(output, f, indent=2)
-    print(f"\nResults saved → {out_path}")
+    print(f"\nResults saved -> {out_path}")
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────

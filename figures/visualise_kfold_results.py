@@ -4,26 +4,27 @@ visualise_kfold_results.py
 Generates three publication-quality figures from the k-fold result JSONs.
 
     *** FINAL-EPOCH VERSION ***
-    Reads from results_final_epoch/ (epoch-50 checkpoints) and writes to
-    figures_final_epoch/ so the original best-checkpoint figures are
-    preserved for the delta comparison.
+    Reads from results/results_final_epoch/ (epoch-50 checkpoints) and writes
+    to generated_figures/ by default.
 
 Figure 1 — Precision-Recall curves  (one panel per model, all 5 folds + mean)
 Figure 2 — Metric bar chart         (P / R / F1 / mIoU, mean ± std across folds)
 Figure 3 — Per-fold F1 heatmap      (models × folds, colour = F1)
 
-Also prints a console summary of the numbers needed for the manuscript:
-AUC per model (Fig 8 caption + Section 4.5 text) and per-fold F1
-min/max/range (Section 4.5.2 + Fig 9 caption).
+Also prints a console summary of precision-recall AUC and retrospective
+best-F1 diagnostics for the released folds.
 
-Run from streakdetection root:
-    python kfold/visualise_kfold_results.py
+Run from the code-repository root after setting DUSTSTREAK_ROOT to the
+extracted Zenodo dataset directory:
+    python figures/visualise_kfold_results.py
 """
 
+import argparse
 import json
 import os
 import numpy as np
 import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 from pathlib import Path
@@ -39,9 +40,19 @@ matplotlib.rcParams.update({
 })
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
-ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
-RESULTS_DIR = ROOT / "kfold" / "results_final_epoch"
-OUT_DIR     = ROOT / "kfold" / "figures_final_epoch"
+DATA_ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--results-dir", type=Path,
+                    default=Path(os.environ.get(
+                        "DUSTSTREAK_RESULTS_DIR",
+                        DATA_ROOT / "results" / "results_final_epoch")))
+parser.add_argument("--output-dir", type=Path,
+                    default=Path(os.environ.get(
+                        "DUSTSTREAK_FIGURE_DIR",
+                        DATA_ROOT / "generated_figures")))
+args = parser.parse_args()
+RESULTS_DIR = args.results_dir.resolve()
+OUT_DIR = args.output_dir.resolve()
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 N_FOLDS = 5
@@ -63,7 +74,7 @@ def load_all():
         folds = []
         for k in range(N_FOLDS):
             path = RESULTS_DIR / f"{key}_fold_{k}.json"
-            with open(path) as f:
+            with open(path, encoding="utf-8-sig") as f:
                 folds.append(json.load(f))
         data[key] = folds
     return data
@@ -258,15 +269,15 @@ def plot_fold_heatmap(data):
 # Console summary — the numbers needed for the manuscript text
 # ══════════════════════════════════════════════════════════════════════════════
 def print_manuscript_summary(data, auc_summary, f1_folds):
-    print(f"\n{'═'*68}")
+    print(f"\n{'='*68}")
     print("MANUSCRIPT NUMBERS (final-epoch checkpoints)")
-    print(f"{'═'*68}")
+    print(f"{'='*68}")
 
-    print("\n— AUC per model (Fig 8 caption + Section 4.5 per-model text) —")
+    print("\n-- AUC per model (precision-recall figure) --")
     for name, auc in sorted(auc_summary.items(), key=lambda x: -x[1]):
         print(f"  {name:<14s} AUC = {auc:.3f}")
 
-    print("\n— Per-fold F1 (Section 4.5.2 + Fig 9 caption) —")
+    print("\n-- Per-fold retrospective best F1 --")
     for i, (name, key, _) in enumerate(MODELS):
         row = f1_folds[i]
         print(f"  {name:<14s} folds = [{', '.join(f'{v:.3f}' for v in row)}]  "
@@ -274,19 +285,20 @@ def print_manuscript_summary(data, auc_summary, f1_folds):
               f"range = {row.max() - row.min():.3f}  "
               f"peak fold = {int(np.argmax(row))}")
 
-    print("\n— Table 9 rows (mean ± std, ddof=1) —")
+    print("\n-- Retrospective best-operating-point metrics (mean +/- SD) --")
     for name, key, _ in MODELS:
         cells = []
         for m in METRICS:
             vals = [d["best_f1"][m] for d in data[key]]
-            cells.append(f"{np.mean(vals):.3f} ± {np.std(vals, ddof=1):.3f}")
+            cells.append(
+                f"{np.mean(vals):.3f} +/- {np.std(vals, ddof=1):.3f}"
+            )
         print(f"  {name:<14s} P={cells[0]}  R={cells[1]}  "
               f"F1={cells[2]}  mIoU={cells[3]}")
 
     all_f1_min = f1_folds.min()
-    print(f"\n— Global checks —")
-    print(f"  Minimum single-fold F1 across all models: {all_f1_min:.3f} "
-          f"({'holds' if all_f1_min > 0.75 else 'FAILS'}: conclusion claims every fold > 0.75)")
+    print("\n-- Global diagnostic --")
+    print(f"  Minimum single-fold retrospective best F1: {all_f1_min:.3f}")
 
 
 # ── Main ───────────────────────────────────────────────────────────────────────

@@ -74,7 +74,8 @@ def load_results(results_dir: Path, confidence: float) -> list[dict]:
             continue
         model, fold_text = match.groups()
         fold = int(fold_text)
-        result = json.loads(path.read_text(encoding="utf-8"))
+        # The released JSON files may contain a UTF-8 byte-order mark.
+        result = json.loads(path.read_text(encoding="utf-8-sig"))
         iou_threshold = float(result.get("iou_threshold", math.nan))
         if not math.isclose(iou_threshold, 0.5, abs_tol=1e-9):
             raise ValueError(f"{path} uses IoU={iou_threshold}; AP50 requires 0.5")

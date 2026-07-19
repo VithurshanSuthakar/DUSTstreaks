@@ -4,35 +4,22 @@ aggregate_kfold_results.py
 Reads per-fold evaluation JSON files produced by evaluate_checkpoint.py
 and computes mean ± std across the 5 folds for each model.
 
-Prints a console table and also writes a LaTeX-ready table to
-kfold/results/kfold_table.tex.
+Prints a console table and also writes a LaTeX-ready table beside the
+input result files.
 
-Usage (from streakdetection root):
-    python kfold/aggregate_kfold_results.py
+Usage (from the code-repository root):
+    python evaluation/aggregate_kfold_results.py \
+        --results-dir <dataset>/reproduced_results/best_checkpoint
 
-Expected file layout (produced by run_kfold.bat):
-    kfold/results/yolox_fold_0.json  … yolox_fold_4.json
-    kfold/results/retinanet_fold_0.json  … retinanet_fold_4.json
-    kfold/results/fcos_fold_0.json  … fcos_fold_4.json
-    kfold/results/fasterrcnn_fold_0.json  … fasterrcnn_fold_4.json
+Expected file layout is ``<model>_fold_<0--4>.json``.
 """
 
+import argparse
 import json
-import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
-
-import json
-import sys
-from pathlib import Path
-from typing import Dict, List, Tuple
-
-import numpy as np
-
-SCRIPT_DIR  = Path(__file__).resolve().parent
-RESULTS_DIR = SCRIPT_DIR / "results"
 N_FOLDS     = 5
 
 MODELS = [
@@ -54,15 +41,15 @@ METRIC_LABELS = {
 }
 
 
-def load_fold_results(model_key: str) -> List[Dict]:
+def load_fold_results(model_key: str, results_dir: Path) -> List[Dict]:
     """Load all fold result JSONs for a model; return list of metric dicts."""
     fold_results = []
     for k in range(N_FOLDS):
-        path = RESULTS_DIR / f"{model_key}_fold_{k}.json"
+        path = results_dir / f"{model_key}_fold_{k}.json"
         if not path.exists():
             print(f"  [WARN] Missing: {path}  — fold {k} skipped for {model_key}")
             continue
-        with open(path) as f:
+        with open(path, encoding="utf-8-sig") as f:
             data = json.load(f)
         fold_results.append(data[OPERATING_POINT])
     return fold_results
@@ -73,21 +60,30 @@ def mean_std(values: List[float]) -> Tuple[float, float]:
 
 
 def fmt(mean: float, std: float) -> str:
-    return f"{mean:.3f} ± {std:.3f}"
+    return f"{mean:.3f} +/- {std:.3f}"
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--results-dir", type=Path, required=True)
+    parser.add_argument("--operating-point", choices=("best_f1", "fixed_thr"),
+                        default="best_f1")
+    args = parser.parse_args()
+    results_dir = args.results_dir.resolve()
+    global OPERATING_POINT
+    OPERATING_POINT = args.operating_point
+
     print(f"\nAggregating k-fold results  (operating point: {OPERATING_POINT})\n")
     print(f"{'Model':<16}", end="")
     for m in METRICS:
         print(f"  {METRIC_LABELS[m]:>18}", end="")
     print(f"  {'Folds':>6}")
-    print("─" * (16 + len(METRICS) * 20 + 8))
+    print("-" * (16 + len(METRICS) * 20 + 8))
 
     latex_rows = []
 
     for model_name, model_key in MODELS:
-        fold_results = load_fold_results(model_key)
+        fold_results = load_fold_results(model_key, results_dir)
         if not fold_results:
             print(f"  {model_name:<14}  [no results found]")
             continue
@@ -146,21 +142,21 @@ def main():
         r"\end{table}",
     ]
 
-    tex_path = RESULTS_DIR / "kfold_table.tex"
+    tex_path = results_dir / "kfold_table.tex"
     tex_path.parent.mkdir(parents=True, exist_ok=True)
     with open(tex_path, "w") as f:
         f.write("\n".join(latex_lines) + "\n")
-    print(f"LaTeX table written → {tex_path}")
+    print(f"LaTeX table written -> {tex_path}")
 
     # ── Per-fold breakdown ─────────────────────────────────────────────────────
-    print("\n── Per-fold F1 breakdown ─────────────────────────────────────────")
+    print("\n-- Per-fold F1 breakdown ----------------------------------------")
     print(f"{'Model':<16}", end="")
     for k in range(N_FOLDS):
         print(f"  Fold {k:>1}", end="")
     print()
-    print("─" * (16 + N_FOLDS * 8))
+    print("-" * (16 + N_FOLDS * 8))
     for model_name, model_key in MODELS:
-        fold_results = load_fold_results(model_key)
+        fold_results = load_fold_results(model_key, results_dir)
         if not fold_results:
             continue
         print(f"  {model_name:<14}", end="")

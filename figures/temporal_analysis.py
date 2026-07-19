@@ -9,12 +9,15 @@ Fixes vs v3:
 import pandas as pd
 import numpy as np
 import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
+from itertools import permutations
 from matplotlib.ticker import MaxNLocator
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from pathlib import Path
+from scipy.stats import spearmanr
 
 CSV_PATH = "annotations_with_metrics.csv"
 OUT_PNG  = Path("temporal_analysis.png")
@@ -32,6 +35,22 @@ AMBER  = "#D4940A"
 SAGE   = "#2D6A4F"
 CORAL  = "#C4442A"
 WINE   = "#7B1D3A"
+
+
+def exact_spearman_test(x, y):
+    """Return Spearman rho and its exhaustive two-sided permutation p-value."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+
+    observed_rho = spearmanr(x, y).statistic
+    permutation_rhos = np.array([
+        spearmanr(x, permuted_y).statistic
+        for permuted_y in permutations(y)
+    ])
+    exact_p = np.mean(
+        np.abs(permutation_rhos) >= abs(observed_rho) - 1e-12
+    )
+    return observed_rho, exact_p
 
 matplotlib.rcParams.update({
     "font.family":       "sans-serif",
@@ -100,6 +119,21 @@ props = df.groupby("time_bin", observed=True).agg(
     snr_m     = ("snr",    "mean"),
     snr_se    = ("snr",    lambda s: s.std()/np.sqrt(len(s))),
 ).reset_index()
+
+# Trend tests use only the five complete 30-minute windows.
+full_window_order = np.arange(5)
+length_rho, length_p = exact_spearman_test(
+    full_window_order,
+    props["length_m"].iloc[:5].to_numpy(),
+)
+snr_rho, snr_p = exact_spearman_test(
+    full_window_order,
+    props["snr_m"].iloc[:5].to_numpy(),
+)
+
+print("=== Exact temporal trend tests ===")
+print(f"Length: rho={length_rho:.2f}, exact two-sided p={length_p:.4f}")
+print(f"SNR:    rho={snr_rho:.2f}, exact two-sided p={snr_p:.4f}")
 
 print("=== Panel a values (after fix) ===")
 for i, lbl in enumerate(labels):
@@ -247,8 +281,8 @@ ax_c.bar(x, props["length_m"],
          linewidth=0.35, width=0.62, zorder=3)
 ax_c.errorbar(x, props["length_m"], yerr=props["length_se"],
               fmt="none", **EW, zorder=4)
-xs_fit = np.linspace(0, len(labels)-1, 200)
-z = np.polyfit(x, props["length_m"], 1)
+xs_fit = np.linspace(0, 4, 200)
+z = np.polyfit(x[:5], props["length_m"].iloc[:5], 1)
 ax_c.plot(xs_fit, np.poly1d(z)(xs_fit),
           color=CORAL, linewidth=1.0, linestyle="--", alpha=0.85, zorder=3)
 
@@ -270,7 +304,7 @@ ax_d.bar(x, props["snr_m"],
          linewidth=0.35, width=0.62, zorder=3)
 ax_d.errorbar(x, props["snr_m"], yerr=props["snr_se"],
               fmt="none", **EW, zorder=4)
-z2 = np.polyfit(x, props["snr_m"], 1)
+z2 = np.polyfit(x[:5], props["snr_m"].iloc[:5], 1)
 ax_d.plot(xs_fit, np.poly1d(z2)(xs_fit),
           color=WINE, linewidth=1.0, linestyle="--", alpha=0.85, zorder=3)
 

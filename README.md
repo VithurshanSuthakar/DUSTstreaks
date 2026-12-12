@@ -7,7 +7,7 @@ Shane Ackerley, Sourav Saini, and Regina S. K. Lee.
 - Dataset, derived measurements, evaluation results, and weights:
   [Zenodo 10.5281/zenodo.21389101](https://doi.org/10.5281/zenodo.21389101)
 - Project website:
-  [vithurshansuthakar.github.io/DUSTstreaks-website](https://vithurshansuthakar.github.io/DUSTstreaks-website/)
+  [vithurshansuthakar.github.io/DUSTstreaks](https://vithurshansuthakar.github.io/DUSTstreaks/)
 
 This repository contains model configurations and the preprocessing,
 analysis, training, evaluation, and figure-generation scripts used in the

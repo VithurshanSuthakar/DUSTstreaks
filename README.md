@@ -1,7 +1,7 @@
 # DUSTstreaks code repository
 
-Code accompanying **"Needles in an Image Stack: Dual Use Star Tracker
-Resident Space Object Streaks (DUSTstreaks)"** by Vithurshan Suthakar,
+Code accompanying **"DUSTstreaks: A Stratospheric Star-Tracker Dataset
+and Detection Benchmark for Space Situational Awareness"** by Vithurshan Suthakar,
 Shane Ackerley, Sourav Saini, and Regina S. K. Lee.
 
 - Dataset, derived measurements, evaluation results, and weights:
@@ -17,14 +17,22 @@ paper. Large data products and checkpoints are kept in the Zenodo record.
 
 ```text
 configs/        MMDetection configurations for the four detectors
+docs/           static project website for GitHub Pages
 training/       released image-level fold construction
-preprocessing/  calibration, stacking, stretching, and PNG conversion
+preprocessing/  calibration, stretching, denoising, and PNG conversion of mean stacks
 analysis/       annotation-level morphology calculations
 evaluation/     training, inference, aggregation, and AP50 summaries
 figures/        manuscript figure-generation scripts
 ```
 
 ## Data layout
+
+All 625 benchmark images contain at least one annotated streak. Each
+1024 × 1024 PNG represents the mean of 27 exposures of 100 ms each
+(2.7 s cumulative integration). The preprocessing script accepts 16-bit
+TIFF stacks and preserves their dimensions. The detector pipelines resize
+the PNGs to 640 × 640. The 622 FITS files in `WSC/` contain only WCS
+headers. They contain neither image arrays nor UTC observation timestamps.
 
 Extract the dataset and weights archives from Zenodo under one directory. The
 scripts use the following released paths directly:
@@ -103,6 +111,10 @@ python evaluation/summarize_fixed_best_ap50.py --results-dir <data-root>/results
 
 AP50 is the 101-point interpolated average precision at a matching IoU
 threshold of 0.5, not COCO AP50:95.
+
+The archived JSON field `fixed_thr` records an earlier operating point
+near 0.3. For the paper's 0.5 results, use the confidence sweeps as shown
+above or read `derived/fixed_best_ap50_by_fold.csv`.
 
 ## Re-evaluate the released checkpoints
 
@@ -186,6 +198,9 @@ benchmark, statistics, and figures can be reproduced without those source
 materials.
 
 ## Cross-validation limitation
+
+Precision may be higher than in an operational stream containing streak-free
+frames. The benchmark cannot estimate false alarms per streak-free frame.
 
 `training/prepare_kfold_splits.py` documents the image-level splitting procedure
 using the numeric sequence identifiers in `Image_Sequence_<seq_id>.png`. These

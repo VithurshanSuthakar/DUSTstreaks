@@ -1,0 +1,128 @@
+<!DOCTYPE html><html lang="en"><head>
+<meta charSet="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="./style.css"><link rel="icon" href="./favicon.svg"><title>DUSTstreaks | Balloon-borne RSO streak dataset</title>
+<meta name="description" content="Annotated resident space object streaks observed by a stratospheric balloon-borne star tracker."/>
+<meta property="og:title" content="DUSTstreaks"/>
+<meta property="og:description" content="Annotated balloon-borne RSO streak imagery, morphology, and detection benchmarks."/>
+<meta property="og:url" content="https://vithurshansuthakar.github.io/DUSTstreaks/"/>
+<meta property="og:image" content="https://vithurshansuthakar.github.io/DUSTstreaks/og.png"/>
+<meta property="og:image:width" content="1536"/>
+<meta property="og:image:height" content="1024"/>
+<meta property="og:image:alt" content="DUSTstreaks — Balloon-borne RSO streak imagery"/>
+<meta property="og:type" content="website"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="DUSTstreaks"/>
+<meta name="twitter:description" content="Annotated balloon-borne RSO streak imagery."/>
+<meta name="twitter:image" content="https://vithurshansuthakar.github.io/DUSTstreaks/og.png"/></head>
+<body><div hidden=""></div>
+<main><nav class="nav" aria-label="Primary navigation"><a class="brand" href="#top"><span>DUST</span>streaks</a><div class="navLinks"><a href="#overview">Overview</a><a href="#dataset">Dataset</a><a href="#analysis">Analysis</a><a href="#benchmark">Benchmark</a><a href="#citation">Citation</a></div>
+</nav>
+<section class="hero" id="top"><div class="starField" aria-hidden="true"></div>
+<div class="heroCopy"><p class="eyebrow">Balloon-borne optical space situational awareness</p>
+<h1>DUST<em>streaks</em></h1>
+<p class="lede">DUSTstreaks is an annotated collection of resident space object streaks observed by a wide-field star tracker during the 2022 RSONAR stratospheric-balloon flight.</p>
+<div class="authors" aria-label="Authors"><details class="authorMenu" name="author-profile"><summary>Vithurshan Suthakar</summary><div><a href="https://vithurshansuthakar.github.io/">Website</a><a href="https://www.linkedin.com/in/vithurshansuthakar/">LinkedIn</a><a href="https://orcid.org/0009-0009-7444-2825">ORCID</a><a href="https://scholar.google.ca/citations?user=628lIjAAAAAJ&amp;hl=en">Google Scholar</a><a href="mailto:vithurs@my.yorku.ca">Email</a></div>
+</details>
+<span>·</span><details class="authorMenu" name="author-profile"><summary>Shane Ackerley</summary><div><a href="https://www.shaneackerley.com/">Website</a><a href="https://www.linkedin.com/in/shane-ackerley-73aa7b217/">LinkedIn</a></div>
+</details>
+<span>·</span><details class="authorMenu" name="author-profile"><summary>Sourav Saini</summary><div><a href="https://www.linkedin.com/in/sourav-saini-654806226/">LinkedIn</a></div>
+</details>
+<span>·</span><details class="authorMenu" name="author-profile"><summary>Regina S. K. Lee</summary><div><a href="https://www.yorku.ca/science/profiles/faculty/regina-lee/">York profile</a><a href="https://nanosatellite.lab.yorku.ca/">Research lab</a><a href="https://www.linkedin.com/in/regina-lee-089275108/">LinkedIn</a></div>
+</details>
+</div>
+<div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.21389101" target="_blank" rel="noreferrer">Dataset &amp; weights</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks" target="_blank" rel="noreferrer">Code repository</a><a class="textLink" href="#citation">Cite DUSTstreaks ↓</a></div>
+</div>
+<figure class="heroImage"><img src="./images/hero-frame.png" alt="Preprocessed stacked star-tracker image containing RSO streaks"/><figcaption><span>Flight frame</span> Preprocessed 27-exposure mean stack</figcaption></figure>
+</section>
+<section class="stats" aria-label="Dataset summary"><div><strong>625</strong><span>stacked images</span></div>
+<div><strong>1,574</strong><span>streak annotations</span></div>
+<div><strong>203</strong><span>observed transits</span></div>
+<div><strong>622</strong><span>WCS headers</span></div>
+</section>
+<section class="section graphicalAbstractSection" id="overview"><div class="graphicalAbstractHeading"><div><div class="sectionLabel">Study at a glance</div>
+<h2>Graphical abstract.</h2>
+</div>
+<p>From balloon-borne image acquisition and preprocessing to the released morphological dataset and single-frame detection benchmark.</p>
+</div>
+<a class="graphicalAbstract" href="./documents/DUSTstreaks_graphical_abstract.pdf" target="_blank" rel="noreferrer" aria-label="Open the full-resolution DUSTstreaks graphical abstract PDF"><img src="./images/graphical-abstract.png" alt="DUSTstreaks graphical abstract summarizing acquisition, preprocessing, the six morphological groups, the detection benchmark, and released data products"/></a><div class="graphicalAbstractActions"><span>Click the figure to view the full-resolution PDF.</span><a class="button" href="./documents/DUSTstreaks_graphical_abstract.pdf" download="">Download graphical abstract</a></div>
+</section>
+<section class="section intro" id="dataset"><div class="sectionLabel">01 / Dataset</div>
+<div class="introGrid"><h2>A public view of RSO streaks from the stratosphere.</h2>
+<div><p>DUSTstreaks combines preprocessed images, COCO-format bounding boxes, preserved vector endpoints, transit identifiers, derived morphology, image-level cross-validation splits, fold-level evaluation results, and 20 trained detector checkpoints.</p>
+<p>The observations capture the geometric and signal diversity encountered by a balloon-borne star tracker, supporting reproducible development and comparison of single-image streak detectors.</p>
+</div>
+</div>
+<div class="dataCards"><article><b>Images</b><p>625 preprocessed 1024 × 1024 PNG stacks, each with at least one annotated streak.</p>
+<code>images/</code></article>
+<article><b>Annotations</b><p>One streak category with COCO boxes and endpoint vectors.</p>
+<code>annotations/</code></article>
+<article><b>Derived records</b><p>Morphology, clustering diagnostics, and detection summaries.</p>
+<code>derived/</code></article>
+<article><b>Models</b><p>Four architectures × five folds, with provenance hashes.</p>
+<code>weights/</code></article>
+</div>
+</section>
+<section class="section pipelineSection"><div class="sectionLabel">02 / Processing</div>
+<h2>From calibration frames to detector-ready stacks.</h2>
+<figure class="wideFigure"><img src="./images/pipeline.png" alt="DUSTstreaks image calibration and preprocessing flow"/></figure>
+<p class="figureNote">Each 16-bit TIFF stack averages 27 exposures of 100 ms each. Bias subtraction, flat-field correction, percentile stretching, median filtering and three-channel conversion preserve the 1024 × 1024 image grid. The 622 FITS headers contain astrometric solutions only.</p>
+</section>
+<section class="section darkSection" id="analysis"><div class="sectionLabel">03 / Characterisation</div>
+<div class="introGrid"><h2>Measured morphology, without over-interpreting identity.</h2>
+<p>The released measurements describe the observed streak population. Cross-streak half-maximum width is derived from five background-corrected profiles; signal quality is defined operationally from ROI intensity dispersion. Six exploratory morphological groups summarize concentrations in the standardized feature space rather than physical or orbital classes.</p>
+</div>
+<div class="figureGrid"><article class="figureCard"><img src="./images/properties.png" alt="Streak population"/><div><h3>Streak population</h3><p>Length, axial orientation, cross-streak width, and transit duration across the released observations.</p>
+</div>
+</article>
+<article class="figureCard"><img src="./images/temporal.png" alt="Observation timeline"/><div><h3>Observation timeline</h3><p>Detection activity and measured streak properties across the pre-dawn observing session.</p>
+</div>
+</article>
+<article class="figureCard"><img src="./images/correlations.png" alt="Property relationships"/><div><h3>Property relationships</h3><p>Annotation- and transit-level associations among the operational morphology measurements.</p>
+</div>
+</article>
+<article class="figureCard"><img src="./images/clusters.png" alt="Morphological structure"/><div><h3>Morphological structure</h3><p>A six-group exploratory representation using corrected axial orientation encoding and candidate-k diagnostics.</p>
+</div>
+</article>
+</div>
+</section>
+<section class="section" id="benchmark"><div class="sectionLabel">04 / Detection benchmark</div>
+<div class="introGrid"><h2>Four detectors, one common operating point.</h2>
+<p>All architectures were evaluated across the released five image-level folds at matching IoU 0.5. Fixed-threshold F1 at confidence 0.5 is the primary standardized comparison; retrospective best F1 and AP50 describe the broader precision–recall behaviour.</p>
+</div>
+<div class="benchmarkGrid"><div class="tableWrap"><table><thead><tr><th>Model</th><th>F1 @ 0.5</th><th>Best F1</th><th>AP50</th></tr>
+</thead><tbody><tr><td class="model">YOLOX-tiny</td><td class="">0.748 ± 0.032</td><td class="">0.765 ± 0.015</td><td class="">0.719 ± 0.013</td></tr>
+<tr><td class="model">RetinaNet</td><td class="">0.775 ± 0.020</td><td class="">0.788 ± 0.017</td><td class="">0.749 ± 0.021</td></tr>
+<tr><td class="model">FCOS</td><td class="">0.727 ± 0.010</td><td class="">0.768 ± 0.008</td><td class="">0.709 ± 0.023</td></tr>
+<tr><td class="model">Faster R-CNN</td><td class="">0.784 ± 0.027</td><td class="">0.802 ± 0.020</td><td class="">0.749 ± 0.033</td></tr>
+</tbody></table>
+<p class="micro">Mean ± standard deviation across five folds.</p>
+</div>
+<figure class="prFigure"><img src="./images/pr-curves.png" alt="Precision-recall curves for four streak detectors"/></figure>
+</div>
+<details class="limitations"><summary>How to interpret the released folds</summary><p>Across the five image-level folds, 98.4% of test images contain at least one transit represented in training, and 98.3% of test annotations belong to such transits. These results describe within-dataset performance. Precision may be lower in streams that include streak-free frames.</p>
+</details>
+</section>
+<section class="section qualitativeSection"><div class="sectionLabel">05 / Qualitative results</div>
+<h2>Detector behaviour across representative morphologies.</h2>
+<figure class="wideFigure qualitative"><img src="./images/qualitative.png" alt="Qualitative detections across six centroid-nearest morphological examples"/></figure>
+<p class="figureNote">Each example comes from the nearest eligible transit to its cluster centroid, excluding images with near-duplicate ground-truth boxes. They illustrate model behaviour for representative observations and are not group-level detection rates.</p>
+</section>
+<section class="section citationSection" id="citation"><div><div class="sectionLabel">06 / Access &amp; citation</div>
+<h2>Designed for reproducible reuse.</h2>
+<p>The dataset, measurements, evaluation records, and weights are archived together on Zenodo. Analysis and evaluation code are maintained on GitHub. Both are released under CC BY-NC 4.0.</p>
+<div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.21389101">Open Zenodo record</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks">Browse code</a></div>
+</div>
+<pre><code>@dataset{suthakar2026duststreaks,
+  title     = {DUSTstreaks: Balloon-borne resident space
+               object streak dataset and detection benchmark},
+  author    = {Suthakar, Vithurshan and Ackerley, Shane
+               and Saini, Sourav and Lee, Regina S. K.},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.21389101}
+}</code></pre></section>
+<footer><a class="brand" href="#top"><span>DUST</span>streaks</a><p>York University · RSONAR 2022</p>
+<p>CC BY-NC 4.0</p>
+</footer>
+</main>
+</body></html>

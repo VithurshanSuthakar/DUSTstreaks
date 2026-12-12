@@ -23,5 +23,7 @@ reproduced_results/
 *.fits
 *.fit
 *.png
+!docs/images/*.png
+!docs/og.png
 *.tif
 *.tiff

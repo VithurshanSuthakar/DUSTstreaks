@@ -29,8 +29,9 @@ figures/        manuscript figure-generation scripts
 
 All 625 benchmark images contain at least one annotated streak. Each
 1024 × 1024 PNG represents the mean of 27 exposures of 100 ms each
-(2.7 s cumulative integration). The preprocessing script accepts 16-bit
-TIFF stacks and preserves their dimensions. The detector pipelines resize
+(2.7 s cumulative integration). The preprocessing script starts with
+mean-stacked 16-bit TIFF images and preserves their dimensions. It does
+not stack the individual science exposures. The detector pipelines resize
 the PNGs to 640 × 640. The 622 FITS files in `WSC/` contain only WCS
 headers. They contain neither image arrays nor UTC observation timestamps.
 
@@ -112,9 +113,12 @@ python evaluation/summarize_fixed_best_ap50.py --results-dir <data-root>/results
 AP50 is the 101-point interpolated average precision at a matching IoU
 threshold of 0.5, not COCO AP50:95.
 
-The archived JSON field `fixed_thr` records an earlier operating point
-near 0.3. For the paper's 0.5 results, use the confidence sweeps as shown
-above or read `derived/fixed_best_ap50_by_fold.csv`.
+The `fixed_thr` field in the archived evaluation JSON files reflects the
+original evaluation configuration (confidence near 0.3). The manuscript's
+fixed-confidence results were computed at a confidence threshold of 0.5
+from the archived precision–recall sweeps using
+`evaluation/summarize_fixed_best_ap50.py`.
+The fold-level results are also available in `derived/fixed_best_ap50_by_fold.csv`.
 
 ## Re-evaluate the released checkpoints
 

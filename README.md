@@ -27,12 +27,16 @@ figures/        manuscript figure-generation scripts
 
 ## Data layout
 
-All 625 benchmark images contain at least one annotated streak. Each
-1024 × 1024 PNG represents the mean of 27 exposures of 100 ms each
+All 625 benchmark images contain at least one annotated RSO streak. The
+dataset therefore supports detection benchmarking on streak-containing
+images. Performance on streak-free images and operational false-alarm
+rates remain to be evaluated.
+
+Each 1024 × 1024 PNG represents the mean of 27 exposures of 100 ms each
 (2.7 s cumulative integration). The preprocessing script starts with
 mean-stacked 16-bit TIFF images and preserves their dimensions. It does
 not stack the individual science exposures. The detector pipelines resize
-the PNGs to 640 × 640. The 622 FITS files in `WSC/` contain only WCS
+the PNGs to 640 × 640. The 622 FITS files in `WCS/` contain only WCS
 headers. They contain neither image arrays nor UTC observation timestamps.
 
 Extract the dataset and weights archives from Zenodo under one directory. The
@@ -202,9 +206,6 @@ benchmark, statistics, and figures can be reproduced without those source
 materials.
 
 ## Cross-validation limitation
-
-Precision may be higher than in an operational stream containing streak-free
-frames. The benchmark cannot estimate false alarms per streak-free frame.
 
 `training/prepare_kfold_splits.py` documents the image-level splitting procedure
 using the numeric sequence identifiers in `Image_Sequence_<seq_id>.png`. These

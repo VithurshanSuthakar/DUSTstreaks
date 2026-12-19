@@ -5,8 +5,8 @@ Compares best-mAP-checkpoint results against final-epoch-checkpoint results and
 reports the per-model paired difference in F1, precision, recall,
 and mean IoU across the 5 folds.
 
-Output: a console table plus best_vs_final_summary.json,
-and a suggested sentence for the paper with the measured change in F1.
+Optional diagnostic only; best-mAP checkpoints are not part of the
+release. Output: a console table plus best_vs_final_summary.json.
 
 Usage:
     python evaluation/compare_best_vs_final.py \
@@ -25,9 +25,9 @@ METRICS = ["f1", "precision", "recall", "mean_iou"]
 
 # Fixed operating point for a like-for-like comparison. Comparing the
 # two checkpoints at their *own* best-F1 thresholds is also informative
-# (that mirrors the paper's protocol), so both are reported.
+# as a retrospective diagnostic, so both are reported.
 COMPARISONS = {
-    "best_f1":   "each checkpoint at its own best-F1 threshold (paper protocol)",
+    "best_f1":   "each checkpoint at its own best-F1 threshold (diagnostic)",
     "fixed_thr": "both checkpoints at fixed threshold 0.5",
 }
 
@@ -112,7 +112,7 @@ def main():
                 }
             print()
 
-    # ── Headline number for the paper ─────────────────────────────────────────
+    # Retrospective comparison, not used to select the released checkpoint.
     all_f1_deltas = []
     for model in MODELS:
         r = report.get("best_f1", {}).get(model, {}).get("f1")
@@ -122,16 +122,9 @@ def main():
         arr = np.array(all_f1_deltas)
         max_abs = float(np.max(np.abs(arr)))
         print(f"{'='*72}")
-        print("HEADLINE (best-F1 protocol, all 20 model-fold pairs):")
+        print("Diagnostic comparison (best F1):")
         print(f"  mean delta F1 (final - best) = {arr.mean():+.4f}")
         print(f"  max |delta F1|               = {max_abs:.4f}")
-        print(f"\nSuggested paper sentence:")
-        print(f'  "To verify that this coupling introduces negligible optimistic')
-        print(f'   bias, we additionally evaluated the final-epoch (epoch 50)')
-        print(f'   checkpoints, which are saved independently of validation')
-        print(f'   performance; the resulting F1 differed by at most')
-        print(f'   {max_abs:.3f} (mean {arr.mean():+.3f}) across all 20')
-        print(f'   model-fold combinations."')
         report["headline"] = {"mean_delta_f1": round(float(arr.mean()), 4),
                               "max_abs_delta_f1": round(max_abs, 4)}
 

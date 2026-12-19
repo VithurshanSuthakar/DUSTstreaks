@@ -5,9 +5,7 @@ Evaluates the released final-epoch checkpoint for every model x fold.
 The script accepts both original ``work_dirs/<model>_fold_<n>/epoch_50.pth``
 files and the stripped release files under ``weights/<model>/``.
 
-Purpose: quantify the optimistic bias introduced by selecting the
-best-mAP checkpoint on the test fold. If final-epoch F1 is within
-~0.01 of best-checkpoint F1, the selection bias is negligible.
+Use --use-work-dir to evaluate retrained checkpoints instead of the release.
 
 Usage (from the code-repository root, streak_det env activated):
     python evaluation/run_final_epoch_eval.py
@@ -21,7 +19,6 @@ released reference JSON files unchanged.
 
 import argparse
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -62,17 +59,11 @@ def run(cmd: list, label: str):
         sys.exit(result.returncode)
 
 
-def find_final_checkpoint(model_key: str, fold: int) -> Path:
-    """Return an original or released final-epoch checkpoint.
-
-    Note: 'epoch_N.pth' checkpoints are saved by MMEngine's CheckpointHook
-    on a fixed schedule, independent of validation mAP — so unlike the
-    'best_coco_bbox_mAP_*' checkpoints, they are untouched by test-fold
-    performance and provide a fixed final-epoch reference point.
-    """
-    fold_work_dir = WORK_ROOT / f"{model_key}_fold_{fold}"
-    exact = fold_work_dir / "epoch_50.pth"
-    if exact.exists():
+def find_final_checkpoint(model_key: str, fold: int, use_work_dir: bool) -> Path:
+    if use_work_dir:
+        exact = WORK_ROOT / f"{model_key}_fold_{fold}" / "epoch_50.pth"
+        if not exact.is_file():
+            raise FileNotFoundError(exact)
         return exact
 
     released = sorted((WEIGHTS_ROOT / model_key).glob(f"fold_{fold}-*.pth"))
@@ -84,34 +75,17 @@ def find_final_checkpoint(model_key: str, fold: int) -> Path:
             f"{released}"
         )
 
-    # Fall back: highest epoch_N.pth (in case max_keep_ckpts pruned some,
-    # or training config saved at intervals != 1)
-    pattern = re.compile(r"^epoch_(\d+)\.pth$")
-    candidates = []
-    for p in fold_work_dir.glob("epoch_*.pth"):
-        m = pattern.match(p.name)
-        if m:
-            candidates.append((int(m.group(1)), p))
-    if not candidates:
-        raise FileNotFoundError(
-            f"No final checkpoint found for {model_key} fold {fold}. Looked in "
-            f"{fold_work_dir} and {WEIGHTS_ROOT / model_key}."
-        )
-    epoch, ckpt = max(candidates)
-    print(f"  [NOTE] epoch_50.pth not found; using {ckpt.name} (epoch {epoch})")
-    return ckpt
+    raise FileNotFoundError(f"Missing released checkpoint for {model_key} fold {fold}")
 
 
-def eval_fold(model_key: str, fold: int):
+def eval_fold(model_key: str, fold: int, use_work_dir: bool):
     cfg        = MODELS[model_key]
     test_ann   = ANNOT_DIR / f"fold_{fold}_test.json"
-    result_out = RESULTS_DIR / f"{model_key}_fold_{fold}.json"
-
-    if result_out.exists():
-        print(f"[SKIP] {model_key} fold {fold} — already evaluated: {result_out}")
-        return
-
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    output = RESULTS_DIR.parent / "retrained_epoch50" if use_work_dir else RESULTS_DIR
+    result_out = output / f"{model_key}_fold_{fold}.json"
+    if result_out.resolve() == (DATA_ROOT / "results" / "results_final_epoch" / result_out.name).resolve():
+        raise ValueError("Choose a reproduction directory outside the released results")
+    output.mkdir(parents=True, exist_ok=True)
 
     for p, name in [(cfg, "config"), (test_ann, "test ann"),
                     (IMG_DIR, "image dir")]:
@@ -119,12 +93,12 @@ def eval_fold(model_key: str, fold: int):
             print(f"[ERROR] Missing {name}: {p}")
             sys.exit(1)
 
-    ckpt = find_final_checkpoint(model_key, fold)
+    ckpt = find_final_checkpoint(model_key, fold, use_work_dir)
     print(f"Final checkpoint: {ckpt.name}")
 
     run([
         sys.executable, str(EVAL_SCRIPT),
-        "--config",  str(cfg),
+        "--config", str(cfg), "--model", model_key, "--fold", str(fold), "--epoch", "50",
         "--ckpt",    str(ckpt),
         "--ann",     str(test_ann),
         "--img-dir", str(IMG_DIR),
@@ -136,7 +110,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model", default="all",
                         choices=list(MODELS.keys()) + ["all"])
-    parser.add_argument("--fold", type=int, default=None,
+    parser.add_argument("--use-work-dir", action="store_true", help="Evaluate work_dirs epoch_50.pth")
+    parser.add_argument("--fold", type=int, choices=range(5), default=None,
                         help="Run only a specific fold (0-4). Default: all 5.")
     args = parser.parse_args()
 
@@ -145,14 +120,15 @@ def main():
 
     print(f"\nModels : {models}")
     print(f"Folds  : {folds}")
-    print(f"Results: {RESULTS_DIR}\n")
+    output = RESULTS_DIR.parent / "retrained_epoch50" if args.use_work_dir else RESULTS_DIR
+    print(f"Results: {output}\n")
 
     for model_key in models:
         print(f"\n{'='*64}\n  MODEL: {model_key.upper()}\n{'='*64}")
         for fold in folds:
-            eval_fold(model_key, fold)
+            eval_fold(model_key, fold, args.use_work_dir)
 
-    print("\nDone. Recomputed results are in:", RESULTS_DIR)
+    print("\nDone. Recomputed results are in:", output)
 
 
 if __name__ == "__main__":

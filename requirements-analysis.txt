@@ -1,0 +1,10 @@
+# CPU-only reproduction of the archived results and figures (Python 3.8).
+numpy==1.24.4
+astropy==5.2.2
+opencv-python==4.13.0.92
+matplotlib==3.7.5
+pandas==2.0.3
+pillow==10.4.0
+scikit-learn==1.3.2
+scipy==1.10.1
+threadpoolctl==3.5.0

@@ -1,7 +1,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 # YOLOX-tiny Config — Astronomical Streak Detection
 # MMDetection 3.x format
-# Tuned for CPU training with small dataset (224 images)
+# GPU training, 500 training images per fold; CPU benchmark inference
 # ═══════════════════════════════════════════════════════════════════════════════
 
 import os
@@ -23,8 +23,8 @@ WORK_DIR = os.path.join(WORK_ROOT, 'yolox_streak')
 
 # ── Settings ──
 num_classes     = 1
-img_scale       = (640, 640)   # reduced from 1024 — manageable on CPU
-batch_size      = 1            # must be 1 on CPU
+img_scale       = (640, 640)
+batch_size      = 1
 max_epochs      = 50
 num_last_epochs = 10
 base_lr         = 0.01 / 64   # scaled for batch size 1
@@ -58,7 +58,7 @@ model = dict(
 )
 
 # ── Train pipeline ──
-# Mosaic disabled — distorts streak geometry and is slow on CPU
+# No mosaic augmentation in the manuscript run.
 train_pipeline = [
     dict(type='LoadImageFromFile'),
     dict(type='LoadAnnotations', with_bbox=True),

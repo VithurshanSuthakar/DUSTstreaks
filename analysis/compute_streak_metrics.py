@@ -2,11 +2,12 @@
 
 The width measurement uses five profiles perpendicular to each annotated
 streak. Profiles span +/-60 pixels on the full image, use bilinear sampling,
-and estimate the local background from their outer quarters. The reported
+and estimate the background at absolute offsets of 45 to 60 pixels. The reported
 ``fwhm`` is the median contiguous half-maximum width around the central peak.
 
-The output is versioned so the existing annotations_with_metrics.csv is not
-overwritten until the revised measurements have been checked.
+The released annotation CSV supplies endpoints, sequence and transit IDs.
+No precomputed measurements are needed as inputs. Signed atan2 degrees
+are stored for compatibility; analyses use orientation modulo 180.
 """
 
 import argparse
@@ -19,11 +20,9 @@ from PIL import Image
 
 
 ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
-CSV_V10 = ROOT / "combined_annotations_V10.csv"
-CSV_V9 = ROOT / "rest_streaks_V9.csv"
-BASE_ANNOTATIONS = ROOT / "annotations_with_metrics_legacy_41px.csv"
-IMAGE_DIR = ROOT / "images"
-OUTPUT_CSV = ROOT / "derived" / "annotations_with_metrics.csv"
+VECTORS = ROOT / "derived" / "annotations_with_metrics.csv"
+IMAGE_DIR = Path(os.environ.get("DUSTSTREAK_IMAGE_DIR", ROOT / "images"))
+OUTPUT_CSV = ROOT / "reproduced_results" / "annotations_with_metrics.csv"
 
 ROI_PAD = 5
 PROFILE_HALF_WIDTH = 60
@@ -163,22 +162,12 @@ def compute_fwhm(image_gray, x1, y1, x2, y2):
     )
 
 
-def process_row(row):
-    image_path = IMAGE_DIR / f"{Path(row['Label']).stem}.png"
-    if not image_path.exists():
-        return np.nan, np.nan, True, 0, np.nan, np.nan
-
-    try:
-        with Image.open(image_path) as loaded:
-            image = np.asarray(loaded.convert("L"), dtype=np.float32)
-    except (OSError, ValueError):
-        return np.nan, np.nan, True, 0, np.nan, np.nan
-
+def process_row(row, image):
     x1, y1 = float(row["X1(IJ)"]), float(row["Y1(IJ)"])
     x2, y2 = float(row["X2(IJ)"]), float(row["Y2(IJ)"])
 
     height, width = image.shape
-    # Preserve the original manuscript ROI definition for the SNR proxy.
+    # Preserve the original manuscript ROI definition for image-based SNR.
     xmin = max(0, int(min(x1, x2)) - ROI_PAD)
     ymin = max(0, int(min(y1, y2)) - ROI_PAD)
     xmax = min(width, int(max(x1, x2)) + ROI_PAD)
@@ -194,79 +183,36 @@ def process_row(row):
     return snr, fwhm, censored, profiles_used, background, peak
 
 
-def load_annotations():
-    if BASE_ANNOTATIONS.exists():
-        base = pd.read_csv(BASE_ANNOTATIONS)
-        columns = [
-            "Label", "seq_id", "transit_id", "source", "length",
-            "orientation", "X1(IJ)", "Y1(IJ)", "X2(IJ)", "Y2(IJ)",
-        ]
-        missing = [column for column in columns if column not in base.columns]
-        if missing:
-            raise ValueError(
-                f"{BASE_ANNOTATIONS} is missing required columns: {missing}"
-            )
-        return base[columns].copy()
-
-    df1 = pd.read_csv(CSV_V10)
-    df2 = pd.read_csv(CSV_V9)
-    for frame in (df1, df2):
-        frame["seq_id"] = frame["Label"].str.extract(r"(\d+)").astype(int)
-        frame["length"] = np.hypot(
-            frame["X2(IJ)"] - frame["X1(IJ)"],
-            frame["Y2(IJ)"] - frame["Y1(IJ)"],
-        )
-        frame["orientation"] = np.degrees(
-            np.arctan2(
-                frame["Y2(IJ)"] - frame["Y1(IJ)"],
-                frame["X2(IJ)"] - frame["X1(IJ)"],
-            )
-        )
-
-    max_v10_id = int(df1["ID"].max())
-    df1["transit_id"] = df1["ID"].astype(int)
-    df2["transit_id"] = df2["ID"].astype(int) + max_v10_id
-    df1["source"], df2["source"] = "V10", "V9"
-
+def load_annotations(path):
     columns = [
-        "Label", "seq_id", "transit_id", "source", "length", "orientation",
+        "Label", "seq_id", "transit_id", "source",
         "X1(IJ)", "Y1(IJ)", "X2(IJ)", "Y2(IJ)",
     ]
-    combined = pd.concat([df1[columns], df2[columns]], ignore_index=True)
-    return combined[combined["length"] >= 5].reset_index(drop=True)
+    rows = pd.read_csv(path, usecols=columns)
+    dx = rows["X2(IJ)"] - rows["X1(IJ)"]
+    dy = rows["Y2(IJ)"] - rows["Y1(IJ)"]
+    rows.insert(4, "length", np.hypot(dx, dy))
+    rows.insert(5, "orientation", np.degrees(np.arctan2(dy, dx)))
+    return rows
 
 
 def main():
-    global CSV_V10, CSV_V9, BASE_ANNOTATIONS, IMAGE_DIR, OUTPUT_CSV
-
-    parser = argparse.ArgumentParser(
-        description="Compute annotation-level DUSTstreaks morphology metrics."
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--images", type=Path, default=IMAGE_DIR)
-    parser.add_argument("--annotations-v10", type=Path, default=CSV_V10)
-    parser.add_argument("--annotations-v9", type=Path, default=CSV_V9)
-    parser.add_argument("--base-annotations", type=Path, default=BASE_ANNOTATIONS)
+    parser.add_argument("--vectors", "--base-annotations", type=Path, default=VECTORS)
     parser.add_argument("--output", type=Path, default=OUTPUT_CSV)
     args = parser.parse_args()
+    if args.output.resolve() == args.vectors.resolve():
+        parser.error("Choose an output file different from the input CSV")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
 
-    IMAGE_DIR = args.images.resolve()
-    CSV_V10 = args.annotations_v10.resolve()
-    CSV_V9 = args.annotations_v9.resolve()
-    BASE_ANNOTATIONS = args.base_annotations.resolve()
-    OUTPUT_CSV = args.output.resolve()
-    OUTPUT_CSV.parent.mkdir(parents=True, exist_ok=True)
-
-    print("Loading annotations...")
-    combined = load_annotations()
-    print(f"  Total rows to process: {len(combined)}")
-    print(f"  Cross-profile span: +/-{PROFILE_HALF_WIDTH} px")
-    print(f"  Profiles per streak: {len(PROFILE_FRACTIONS)}")
-
-    measurements = []
-    for index, (_, row) in enumerate(combined.iterrows(), start=1):
-        measurements.append(process_row(row))
-        if index % 100 == 0:
-            print(f"  [{index}/{len(combined)}]")
+    combined = load_annotations(args.vectors)
+    measurements = [None] * len(combined)
+    for seq, group in combined.groupby("seq_id"):
+        with Image.open(args.images / f"Image_Sequence_{seq}.png") as loaded:
+            image = np.asarray(loaded.convert("L"), dtype=np.float32)
+        for index, row in group.iterrows():
+            measurements[index] = process_row(row, image)
 
     columns = [
         "snr", "fwhm", "fwhm_censored", "fwhm_profiles_used",
@@ -275,9 +221,9 @@ def main():
     for column_index, column in enumerate(columns):
         combined[column] = [value[column_index] for value in measurements]
 
-    combined.to_csv(OUTPUT_CSV, index=False)
+    combined.to_csv(args.output, index=False)
     valid = combined["fwhm"].notna()
-    censored = combined.loc[valid, "fwhm_censored"].astype(bool)
+    censored = combined["fwhm_censored"].astype(bool)
     print("\n" + "=" * 60)
     print(f"Valid SNR:   {combined['snr'].notna().sum()}/{len(combined)}")
     print(f"Valid width: {valid.sum()}/{len(combined)}")
@@ -289,10 +235,10 @@ def main():
         f"max={combined['fwhm'].max():.3f}"
     )
     print(
-        f"Boundary-censored: {int(censored.sum())}/{int(valid.sum())} "
+        f"Censored or unavailable: {int(censored.sum())}/{len(combined)} "
         f"({100 * censored.mean():.2f}%)"
     )
-    print(f"Saved: {OUTPUT_CSV}")
+    print(f"Saved: {args.output}")
     print("=" * 60)
 
 

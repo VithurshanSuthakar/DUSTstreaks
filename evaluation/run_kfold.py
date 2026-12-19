@@ -1,181 +1,100 @@
+"""Train DUSTstreaks models on the released folds (one GPU; seed 42).
+
+Each model/fold runs in a fresh process. Evaluate the final checkpoints
+separately with run_final_epoch_eval.py --use-work-dir on CPU.
 """
-run_kfold.py
-============
-Orchestrates 5-fold cross-validation training and evaluation for all
-RSO streak detection models.  Replaces run_kfold.bat.
-
-Usage (from the code-repository root, streak_det env activated):
-    python evaluation/run_kfold.py --model yolox
-    python evaluation/run_kfold.py --model retinanet
-    python evaluation/run_kfold.py --model fcos
-    python evaluation/run_kfold.py --model fasterrcnn
-    python evaluation/run_kfold.py --model all
-
-To run a single specific fold (e.g. for resuming after a crash):
-    python evaluation/run_kfold.py --model yolox --fold 2
-
-Set DUSTSTREAK_ROOT to the extracted dataset directory. The code and data
-roots are intentionally separate so the Zenodo archive can be used directly.
-"""
-
 import argparse
+import json
 import os
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
 
-# ── Paths ──────────────────────────────────────────────────────────────────────
-REPO_ROOT   = Path(__file__).resolve().parents[1]
-DATA_ROOT   = Path(os.environ.get("DUSTSTREAK_ROOT", Path.cwd())).resolve()
-MMDET_TRAIN = Path(os.environ.get("MMDET_TRAIN", "tools/train.py")).resolve()
-ANNOT_DIR   = Path(os.environ.get(
-    "DUSTSTREAK_ANNOTATION_DIR", DATA_ROOT / "annotations")) / "kfold"
-IMG_DIR     = Path(os.environ.get(
-    "DUSTSTREAK_IMAGE_DIR", DATA_ROOT / "images"))
-WORK_ROOT   = Path(os.environ.get(
-    "DUSTSTREAK_WORK_DIR", DATA_ROOT / "work_dirs"))
-PRETRAIN_ROOT = Path(os.environ.get("DUSTSTREAK_PRETRAIN_DIR", DATA_ROOT))
-CONFIG_DIR  = REPO_ROOT / "configs"
-EVAL_SCRIPT = REPO_ROOT / "evaluation" / "evaluate_checkpoint.py"
-AGG_SCRIPT  = REPO_ROOT / "evaluation" / "aggregate_kfold_results.py"
-RESULTS_DIR = Path(os.environ.get(
-    "DUSTSTREAK_BEST_RESULTS_DIR",
-    DATA_ROOT / "reproduced_results" / "best_checkpoint"))
-
-N_FOLDS = 5
-
-# ── Model definitions ──────────────────────────────────────────────────────────
-MODELS = {
-    "yolox": {
-        "config":   CONFIG_DIR / "yolox_streak.py",
-        "pretrain": PRETRAIN_ROOT / "yolox_tiny_pretrained.pth",
-    },
-    "retinanet": {
-        "config":   CONFIG_DIR / "retinanet_streak.py",
-        "pretrain": PRETRAIN_ROOT / "retinanet_pretrained.pth",
-    },
-    "fcos": {
-        "config":   CONFIG_DIR / "fcos_streak.py",
-        "pretrain": PRETRAIN_ROOT / "fcos_pretrained.pth",
-    },
-    "fasterrcnn": {
-        "config":   CONFIG_DIR / "fasterrcnn_streak.py",
-        "pretrain": PRETRAIN_ROOT / "faster_rcnn_r50_fpn_pretrained.pth",
-    },
-}
+REPO = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("DUSTSTREAK_ROOT", ".")).resolve()
+ANNOT = Path(os.environ.get("DUSTSTREAK_ANNOTATION_DIR", ROOT / "annotations")).resolve() / "kfold"
+WORK = Path(os.environ.get("DUSTSTREAK_WORK_DIR", ROOT / "work_dirs")).resolve()
+MODELS = ("yolox", "retinanet", "fcos", "fasterrcnn")
 
 
-def run(cmd: list, label: str):
-    """Run a subprocess, printing its output live. Exits on failure."""
-    print(f"\n{'-'*64}")
-    print(f"  {label}")
-    print(f"{'-'*64}")
-    print("CMD:", " ".join(str(c) for c in cmd), "\n")
-    result = subprocess.run(cmd)
-    if result.returncode != 0:
-        print(f"\n[ERROR] Command failed (exit code {result.returncode}): {label}")
-        sys.exit(result.returncode)
+def build_config(model, fold):
+    from mmengine.config import Config
+
+    cfg = Config.fromfile(str(REPO / "configs" / (model + "_streak.py")), lazy_import=False)
+    cfg.work_dir = str(WORK / f"{model}_fold_{fold}")
+    cfg.randomness = dict(seed=42)
+    if model != "yolox":
+        # The full COCO checkpoint is loaded via load_from, not torchvision.
+        cfg.model.backbone.init_cfg = None
+    if "DUSTSTREAK_PRETRAIN_DIR" in os.environ:
+        cfg.load_from = str(Path(os.environ["DUSTSTREAK_PRETRAIN_DIR"]).resolve()
+                            / Path(cfg.load_from).name)
+    train = ANNOT / f"fold_{fold}_train.json"
+    test = ANNOT / f"fold_{fold}_test.json"
+    cfg.train_dataloader.dataset.ann_file = str(train)
+    for phase in ("val", "test"):
+        cfg[phase + "_dataloader"].dataset.ann_file = str(test)
+        cfg[phase + "_evaluator"].ann_file = str(test)
+
+    seen = set()
+    for split, count in [(train, 500), (test, 125)]:
+        images = json.loads(split.read_bytes())["images"]
+        names = {row["file_name"] for row in images}
+        if len(images) != count or len(names) != count or seen & names:
+            raise ValueError(f"Invalid image-level split: {split}")
+        seen.update(names)
+    for name in seen:
+        path = Path(cfg.train_dataloader.dataset.data_prefix.img) / name
+        if not path.is_file():
+            raise FileNotFoundError(path)
+    if not Path(cfg.load_from).is_file():
+        raise FileNotFoundError(cfg.load_from)
+    return cfg
 
 
-def find_best_checkpoint(fold_work_dir: Path) -> Path:
-    """Return the best checkpoint .pth in the fold work directory."""
-    ckpts = sorted(fold_work_dir.glob("best_coco_bbox_mAP_epoch_*.pth"))
-    if not ckpts:
-        raise FileNotFoundError(
-            f"No best checkpoint found in {fold_work_dir}. "
-            "Training may have failed or checkpoint was not saved."
-        )
-    # Sort by epoch number descending, take highest (most recent best)
-    def epoch_num(p):
-        parts = p.stem.split("_")
-        try:
-            return int(parts[-1])
-        except ValueError:
-            return -1
-    return sorted(ckpts, key=epoch_num)[-1]
+def train(model, fold):
+    import torch
+    from mmengine.runner import Runner
+    from mmdet.utils import register_all_modules
 
-
-def train_fold(model_key: str, fold: int):
-    cfg      = MODELS[model_key]["config"]
-    pretrain = MODELS[model_key]["pretrain"]
-
-    fold_work  = WORK_ROOT / f"{model_key}_fold_{fold}"
-    train_ann  = ANNOT_DIR / f"fold_{fold}_train.json"
-    test_ann   = ANNOT_DIR / f"fold_{fold}_test.json"
-    result_out = RESULTS_DIR / f"{model_key}_fold_{fold}.json"
-
-    # ── Skip if already evaluated ──────────────────────────────────────────────
-    if result_out.exists():
-        print(f"[SKIP] {model_key} fold {fold} — result already exists: {result_out}")
-        return
-
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
-    # ── Verify inputs ──────────────────────────────────────────────────────────
-    for p, name in [(cfg, "config"), (pretrain, "pretrain"),
-                    (train_ann, "train ann"), (test_ann, "test ann"),
-                    (MMDET_TRAIN, "mmdet train.py"), (IMG_DIR, "image dir")]:
-        if not p.exists():
-            print(f"[ERROR] Missing {name}: {p}")
-            sys.exit(1)
-
-    # ── Training ───────────────────────────────────────────────────────────────
-    run([
-        sys.executable, str(MMDET_TRAIN), str(cfg),
-        "--cfg-options",
-        f"train_dataloader.dataset.ann_file={train_ann}",
-        f"val_dataloader.dataset.ann_file={test_ann}",
-        f"val_evaluator.ann_file={test_ann}",
-        f"load_from={pretrain}",
-        f"work_dir={fold_work}",
-    ], label=f"{model_key}  fold {fold}  — TRAINING")
-
-    # ── Find best checkpoint ───────────────────────────────────────────────────
-    best_ckpt = find_best_checkpoint(fold_work)
-    print(f"\nBest checkpoint: {best_ckpt.name}")
-
-    # ── Evaluation ────────────────────────────────────────────────────────────
-    run([
-        sys.executable, str(EVAL_SCRIPT),
-        "--config",  str(cfg),
-        "--ckpt",    str(best_ckpt),
-        "--ann",     str(test_ann),
-        "--img-dir", str(IMG_DIR),
-        "--out",     str(result_out),
-    ], label=f"{model_key}  fold {fold}  — EVALUATION")
+    register_all_modules()
+    cfg = build_config(model, fold)
+    if not torch.cuda.is_available():
+        raise RuntimeError("Training requires a CUDA-compatible torch/MMCV environment.")
+    work = Path(cfg.work_dir)
+    if work.exists() and any(work.iterdir()):
+        raise FileExistsError(f"Use a fresh DUSTSTREAK_WORK_DIR: {work} already contains files")
+    runner = Runner.from_cfg(cfg)
+    if not next(runner.model.parameters()).is_cuda:
+        raise RuntimeError("Expected a CUDA model")
+    if len(runner.train_dataloader) != 500 or len(runner.val_dataloader) != 125:
+        raise ValueError("Expected 500 training and 125 validation batches")
+    runner.train()
+    if not (work / "epoch_50.pth").is_file():
+        raise RuntimeError(f"No final checkpoint for {model}, fold {fold}")
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--model", required=True,
-                        choices=list(MODELS.keys()) + ["all"],
-                        help="Model to run, or 'all' for all four sequentially")
-    parser.add_argument("--fold", type=int, default=None,
-                        help="Run only a specific fold (0-4). Default: all 5 folds.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", choices=(*MODELS, "all"), default="all")
+    parser.add_argument("--fold", type=int, choices=range(5))
+    parser.add_argument("--check-only", action="store_true",
+                        help="Validate input paths, folds and configurations without training.")
     args = parser.parse_args()
-
-    models_to_run = list(MODELS.keys()) if args.model == "all" else [args.model]
-    folds_to_run  = [args.fold] if args.fold is not None else list(range(N_FOLDS))
-
-    print(f"\nModels : {models_to_run}")
-    print(f"Folds  : {folds_to_run}")
-    print(f"Results: {RESULTS_DIR}\n")
-
-    for model_key in models_to_run:
-        print(f"\n{'='*64}")
-        print(f"  MODEL: {model_key.upper()}")
-        print(f"{'='*64}")
-        for fold in folds_to_run:
-            train_fold(model_key, fold)
-
-    # ── Aggregate if all done ─────────────────────────────────────────────────
-    if args.model == "all" and args.fold is None:
-        if AGG_SCRIPT.exists():
-            run([sys.executable, str(AGG_SCRIPT),
-                 "--results-dir", str(RESULTS_DIR)],
-                label="Aggregating all k-fold results")
-
-    print("\nDone.")
+    models = MODELS if args.model == "all" else (args.model,)
+    folds = range(5) if args.fold is None else (args.fold,)
+    if args.check_only:
+        for model in models:
+            for fold in folds:
+                cfg = build_config(model, fold)
+                print(model, fold, cfg.randomness, cfg.work_dir, cfg.load_from)
+    elif len(models) == 1 and len(folds) == 1:
+        train(models[0], folds[0])
+    else:
+        for model in models:
+            for fold in folds:
+                subprocess.run([sys.executable, str(Path(__file__).resolve()),
+                                "--model", model, "--fold", str(fold)], check=True)
 
 
 if __name__ == "__main__":

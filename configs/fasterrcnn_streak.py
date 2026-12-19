@@ -2,7 +2,7 @@
 # Faster R-CNN Config — Astronomical Streak Detection
 # MMDetection 3.x format — anchor-based two-stage detector
 # ResNet-50 + FPN backbone, COCO pretrained weights
-# Tuned for CPU training with small dataset (224 images)
+# GPU training, 500 training images per fold; CPU benchmark inference
 # ═══════════════════════════════════════════════════════════════════════════════
 
 import os

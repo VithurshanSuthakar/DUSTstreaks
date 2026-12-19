@@ -1,7 +1,7 @@
-group,transit_id,fold,seq_id,file_name,centroid_dist
-I,148,0,58066,Image_Sequence_58066.png,1.7142601639235302
-II,178,2,55690,Image_Sequence_55690.png,0.5011363947924289
-III,100,3,61603,Image_Sequence_61603.png,0.9090370939910944
-IV,136,3,58930,Image_Sequence_58930.png,0.3504375019373297
-V,122,4,59227,Image_Sequence_59227.png,0.6302585908308224
-VI,187,4,54961,Image_Sequence_54961.png,1.2495209245783463
+group,transit_id,seq_id,fold,file_name,centroid_dist
+Group I,148,58066,0,Image_Sequence_58066.png,1.7157296554943164
+Group II,178,55690,2,Image_Sequence_55690.png,0.5107017089338128
+Group III,100,61684,1,Image_Sequence_61684.png,0.9080160277711352
+Group IV,136,58957,4,Image_Sequence_58957.png,0.3918334559436662
+Group V,46,64735,1,Image_Sequence_64735.png,0.6149341832459406
+Group VI,187,54961,4,Image_Sequence_54961.png,1.3416744453251557

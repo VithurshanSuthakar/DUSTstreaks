@@ -7,7 +7,7 @@ reports per-image and aggregate detection metrics:
     Precision, Recall, F1  — at the confidence threshold that maximises F1
                            — and at fixed threshold 0.5 for cross-model comparison
     Mean IoU               — mean IoU of true-positive matched boxes
-    TP / FP / FN counts
+    Full-precision scores and boxes for cached evaluation, plus AP50
 
 Matching rule: greedy, confidence-descending; IoU threshold 0.5 (COCO standard).
 
@@ -27,17 +27,11 @@ Optional flags:
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
-from pycocotools.coco import COCO
 
-# ── mmdet imports ──────────────────────────────────────────────────────────────
-try:
-    from mmdet.apis import init_detector, inference_detector
-except ImportError:
-    sys.exit("mmdet not found — activate conda env streak_det first.")
+from summarize_fixed_best_ap50 import interpolated_ap50
 
 
 # ── IoU helper ─────────────────────────────────────────────────────────────────
@@ -92,197 +86,77 @@ def match_image(pred_boxes, pred_scores, gt_boxes, iou_thr):
     return detections, n_fn
 
 
-# ── Threshold sweep ────────────────────────────────────────────────────────────
-def compute_metrics_at_threshold(all_detections, total_fn_at_zero, thr):
+def score_records(records, iou_thr=0.5, fixed_thr=0.5):
+    """Score raw xyxy detections without quantizing their confidence values.
+
+    Match once at full precision. Only the four displayed operating-point
+    statistics are rounded to four places before selecting the best F1 and
+    calculating AP, as in the reconstructed benchmark.
     """
-    Given a flat list of (score, is_tp, iou) and the baseline FN count
-    (all GT unmatched when threshold=0), compute P/R/F1/mIoU at `thr`.
-
-    Note: when we raise the threshold, some TPs become FPs (ignored
-    predictions) and the corresponding GT boxes become FNs again.
-    """
-    tp_ious = []
-    tp, fp  = 0, 0
-    fn = total_fn_at_zero   # start with all GT unmatched at score=0 (before any preds)
-    # Actually we need a different approach: filter preds above threshold then recount
-    raise NotImplementedError  # not used directly; see sweep_thresholds below
-
-
-def sweep_thresholds(all_detections_per_image, all_gt_counts, iou_thr):
-    """
-    all_detections_per_image : list (one per image) of (detections, n_fn) from match_image
-    all_gt_counts            : list of n_gt per image
-
-    Returns list of dicts {thr, tp, fp, fn, precision, recall, f1, mean_iou}
-    for every unique score threshold observed across all predictions.
-    """
-    # Collect all unique score thresholds
-    all_scores = sorted(
-        {d[0] for img_dets, _ in all_detections_per_image for d in img_dets},
-        reverse=True
-    )
-    # Add sentinel 0.0 if not present
-    if not all_scores or all_scores[-1] > 0.0:
-        all_scores.append(0.0)
-
-    results = []
-    for thr in all_scores:
-        tp, fp, fn = 0, 0, 0
-        iou_scores = []
-
-        for img_dets, n_fn_base in all_detections_per_image:
-            # img_dets came from matching with threshold=0 (all predictions submitted)
-            # At a higher score threshold, predictions below thr are simply dropped;
-            # any GT they matched becomes an FN again.
-            img_tp, img_fp, img_fn = 0, 0, n_fn_base
-            for score, is_tp, det_iou in img_dets:
-                if score >= thr:
-                    if is_tp:
-                        img_tp  += 1
-                        iou_scores.append(det_iou)
-                    else:
-                        img_fp  += 1
-                else:
-                    # prediction dropped; if it was a TP, the GT is now a FN
-                    if is_tp:
-                        img_fn += 1
-
-            tp += img_tp;  fp += img_fp;  fn += img_fn
-
-        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        rec  = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        f1   = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0.0
-        miou = float(np.mean(iou_scores)) if iou_scores else 0.0
-
-        results.append({
-            "threshold": round(float(thr), 4),
-            "tp": tp, "fp": fp, "fn": fn,
-            "precision": round(prec, 4),
-            "recall":    round(rec,  4),
-            "f1":        round(f1,   4),
-            "mean_iou":  round(miou, 4),
-        })
-
-    return results
-
-
-# ── Main evaluation loop ───────────────────────────────────────────────────────
-def evaluate(args):
-    print(f"\n{'='*60}")
-    print(f"Config   : {args.config}")
-    print(f"Checkpoint: {args.ckpt}")
-    print(f"Ann file : {args.ann}")
-    print(f"IoU thr  : {args.iou_thr}")
-    print(f"{'='*60}\n")
-
-    # Load model
-    print("Loading model …")
-    model = init_detector(args.config, args.ckpt, device=args.device)
-
-    # Load ground truth
-    coco = COCO(args.ann)
-    img_ids = coco.getImgIds()
-    print(f"Test images : {len(img_ids)}")
-
-    # Determine image directory
-    img_dir = Path(args.img_dir) if args.img_dir else None
-
-    all_detections_per_image = []
-    all_gt_counts            = []
-    skipped = 0
-
-    print("Running inference …")
-    for i, img_id in enumerate(img_ids):
-        img_info = coco.loadImgs(img_id)[0]
-        fname    = img_info["file_name"]
-
-        # Resolve image path
-        if img_dir:
-            img_path = img_dir / fname
-        else:
-            # Try to use data_prefix from config (loaded in model)
-            img_path = Path(fname)
-
-        if not img_path.exists():
-            print(f"  [WARN] Missing image: {img_path} — skipping")
-            skipped += 1
+    total = sum(len(gt) for _, gt, _, _ in records)
+    detections = []
+    for name, gt, boxes, scores in records:
+        if len(boxes) != len(scores) or not np.isfinite(scores).all():
+            raise ValueError(f"Invalid scores for {name}")
+        matches, _ = match_image(boxes, scores, gt, iou_thr)
+        detections.extend(matches)
+    detections.sort(reverse=True)
+    curve = []
+    hits = []
+    for n, (score, tp, iou) in enumerate(detections, 1):
+        if tp:
+            hits.append(iou)
+        if n < len(detections) and score == detections[n][0]:
             continue
+        k = len(hits)
+        curve.append(dict(threshold=score, precision=round(k/n, 4),
+                          recall=round(k/total, 4) if total else 0.0,
+                          f1=round(2*k/(n+total), 4),
+                          mean_iou=round(float(np.mean(hits)), 4) if hits else 0.0))
+    empty = dict(threshold=fixed_thr, precision=0., recall=0., f1=0., mean_iou=0.)
+    fixed = next((row for row in reversed(curve) if row["threshold"] >= fixed_thr), empty)
+    best = max(curve, key=lambda row: row["f1"], default=empty)
+    metrics = dict(iou_threshold=iou_thr, pr_curve=curve, best_f1=best,
+                   fixed_thr=dict(fixed, threshold=fixed_thr), total_gt=total)
+    if iou_thr == 0.5:
+        metrics["ap50"] = interpolated_ap50(curve)
+    return metrics
 
-        # Ground truth boxes [x1, y1, x2, y2]
-        ann_ids = coco.getAnnIds(imgIds=img_id)
-        anns    = coco.loadAnns(ann_ids)
-        gt_boxes = []
-        for ann in anns:
-            x, y, w, h = ann["bbox"]
-            gt_boxes.append([x, y, x + w, y + h])
 
-        # Model predictions
-        result      = inference_detector(model, str(img_path))
-        pred_boxes  = []
-        pred_scores = []
+def ground_truth(coco):
+    """Preserve COCO annotation order for deterministic IoU ties."""
+    names = {row["id"]: row["file_name"] for row in coco["images"]}
+    boxes = {name: [] for name in names.values()}
+    if len(boxes) != len(coco["images"]):
+        raise ValueError("Duplicate image ID or name")
+    for ann in coco["annotations"]:
+        x, y, w, h = ann["bbox"]
+        boxes[names[ann["image_id"]]].append([x, y, x + w, y + h])
+    return boxes
 
-        if hasattr(result, "pred_instances"):
-            bboxes = result.pred_instances.bboxes.cpu().numpy()
-            scores = result.pred_instances.scores.cpu().numpy()
-            for bbox, score in zip(bboxes, scores):
-                pred_boxes.append(bbox.tolist())
-                pred_scores.append(float(score))
 
-        # Match at score threshold = 0 (submit all predictions)
-        detections, n_fn = match_image(
-            pred_boxes, pred_scores, gt_boxes, args.iou_thr
-        )
-        all_detections_per_image.append((detections, n_fn))
-        all_gt_counts.append(len(gt_boxes))
+def evaluate(args):
+    from mmdet.apis import init_detector, inference_detector
 
-        if (i + 1) % 25 == 0 or (i + 1) == len(img_ids):
-            print(f"  [{i+1:4d}/{len(img_ids)}] done")
-
-    if skipped:
-        print(f"\n[WARN] {skipped} images skipped due to missing files.")
-
-    # ── Threshold sweep ────────────────────────────────────────────────────────
-    print("\nSweeping confidence thresholds …")
-    sweep = sweep_thresholds(all_detections_per_image, all_gt_counts, args.iou_thr)
-
-    # Best-F1 operating point
-    best = max(sweep, key=lambda r: r["f1"])
-
-    fixed_thr = args.fixed_thr
-    eligible = [r for r in sweep if r["threshold"] >= fixed_thr]
-    fixed = (min(eligible, key=lambda r: r["threshold"])
-             if eligible else min(sweep, key=lambda r: r["threshold"]))
-
-    # ── Print results ──────────────────────────────────────────────────────────
-    def print_row(label, r):
-        print(f"  {label:<22s}  "
-              f"P={r['precision']:.4f}  R={r['recall']:.4f}  "
-              f"F1={r['f1']:.4f}  mIoU={r['mean_iou']:.4f}  "
-              f"(TP={r['tp']} FP={r['fp']} FN={r['fn']})  "
-              f"@ thr={r['threshold']:.4f}")
-
-    print("\n-- Results -------------------------------------------------------")
-    print_row("Best-F1 threshold",  best)
-    print_row(f"Fixed thr ({fixed_thr})", fixed)
-
-    # ── Save output ────────────────────────────────────────────────────────────
-    output = {
-        "config":     args.config,
-        "checkpoint": args.ckpt,
-        "ann_file":   args.ann,
-        "iou_threshold": args.iou_thr,
-        "n_test_images": len(img_ids) - skipped,
-        "n_skipped":  skipped,
-        "best_f1":    best,
-        "fixed_thr":  fixed,
-        "pr_curve":   sweep,   # full sweep for plotting if desired
-    }
-
-    out_path = Path(args.out)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w") as f:
-        json.dump(output, f, indent=2)
-    print(f"\nResults saved -> {out_path}")
+    model = init_detector(args.config, args.ckpt, device=args.device)
+    gt = ground_truth(json.loads(Path(args.ann).read_bytes()))
+    records = []
+    for name, targets in gt.items():
+        image = Path(args.img_dir) / name
+        if not image.is_file():
+            raise FileNotFoundError(image)
+        pred = inference_detector(model, str(image)).pred_instances
+        records.append([name, targets, pred.bboxes.tolist(), pred.scores.tolist()])
+    result = score_records(records, args.iou_thr, args.fixed_thr)
+    result["records"] = records
+    for field in ("model", "fold", "epoch"):
+        if getattr(args, field) is not None:
+            result[field] = getattr(args, field)
+    for field in ("best_f1", "fixed_thr"):
+        print(field, result[field])
+    path = Path(args.out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────
@@ -292,8 +166,10 @@ def parse_args():
     p.add_argument("--ckpt",    required=True, help="Path to model checkpoint .pth")
     p.add_argument("--ann",     required=True, help="COCO annotation JSON (test set)")
     p.add_argument("--out",     required=True, help="Output JSON path for results")
-    p.add_argument("--img-dir", default=None,
-                   help="Image directory (default: read from config data_prefix)")
+    p.add_argument("--img-dir", default=".", help="Directory containing PNG images")
+    p.add_argument("--model")
+    p.add_argument("--fold", type=int, choices=range(5))
+    p.add_argument("--epoch", type=int)
     p.add_argument("--iou-thr", type=float, default=0.5,
                    help="IoU threshold for TP matching (default 0.5)")
     p.add_argument("--fixed-thr", type=float, default=0.5,

@@ -17,13 +17,13 @@ Rigor safeguards:
     remain visible without unreadable score labels.
 
 Layout:
-  * Fixed square crop per row centred on the GT streak, sized to contain
-    the full GT extent, so all cells share aspect ratio and tile flush
-    (no letterboxing) with consistent scale.
+  * One common square crop per row includes all GT and visible predictions
+    at both 0.5 and the per-fold best-F1 thresholds.
 
 Run from the code-repository root (streak_det env active), with
 DUSTSTREAK_ROOT set to the extracted Zenodo dataset directory:
-    python figures/qualitative_detection_figure.py            # full render
+    python figures/qualitative_detection_figure.py            # cached render
+    python figures/qualitative_detection_figure.py --infer    # fresh CPU predictions
     python figures/qualitative_detection_figure.py --dry-run  # selection only
     python figures/qualitative_detection_figure.py --reselect # select afresh
 
@@ -37,7 +37,6 @@ import gc
 import json
 import os
 import re
-import sys
 import warnings
 from pathlib import Path
 
@@ -72,7 +71,8 @@ WORK_ROOT   = Path(os.environ.get(
     "DUSTSTREAK_WORK_DIR", DATA_ROOT / "work_dirs"))
 WEIGHTS_ROOT = Path(os.environ.get(
     "DUSTSTREAK_WEIGHTS_DIR", DATA_ROOT / "weights"))
-ANNOT_KFOLD = DATA_ROOT / "annotations" / "kfold"
+ANNOT_KFOLD = Path(os.environ.get("DUSTSTREAK_ANNOTATION_DIR",
+                                  DATA_ROOT / "annotations")) / "kfold"
 RESULTS_DIR = Path(os.environ.get(
     "DUSTSTREAK_RESULTS_DIR", DATA_ROOT / "results" / "results_final_epoch"))
 OUT_DIR     = Path(os.environ.get(
@@ -97,7 +97,7 @@ GROUP_NAMES = {0: "Group I", 1: "Group II", 2: "Group III",
 
 CROP_MARGIN  = 55
 MIN_WIN      = 200
-FALLBACK_THR = 0.30
+
 
 matplotlib.rcParams.update({
     "font.family": "sans-serif",
@@ -147,7 +147,9 @@ def build_clusters():
     X = agg[features].replace([np.inf, -np.inf], np.nan).dropna()
     Xs = StandardScaler().fit_transform(X)
 
-    km = KMeans(n_clusters=N_CLUSTERS, random_state=42, n_init=50).fit(Xs)
+    from threadpoolctl import threadpool_limits
+    with threadpool_limits(limits=1):
+        km = KMeans(n_clusters=N_CLUSTERS, random_state=42, n_init=50).fit(Xs)
     agg.loc[X.index, "cluster_raw"] = km.labels_
 
     order = agg.groupby("cluster_raw")["length_mean"].median().sort_values().index.tolist()
@@ -321,17 +323,14 @@ def match(preds, scores, gts, thr=IOU_THR):
     for i in order:
         best_iou, best_j = 0.0, -1
         for j, gb in enumerate(gts):
+            if j in matched:
+                continue
             v = iou_xyxy(preds[i], gb)
             if v > best_iou:
                 best_iou, best_j = v, j
         if best_iou >= thr:
-            if best_j in matched:
-                # A second prediction for an already matched annotation is an
-                # unmatched prediction and therefore a false positive.
-                out.append((preds[i], float(scores[i]), "fp", float(best_iou)))
-            else:
-                matched.add(best_j)
-                out.append((preds[i], float(scores[i]), "tp", float(best_iou)))
+            matched.add(best_j)
+            out.append((preds[i], float(scores[i]), "tp", float(best_iou)))
         else:
             out.append((preds[i], float(scores[i]), "fp", 0.0))
     return out, matched
@@ -351,21 +350,29 @@ def find_final_ckpt(model_key, fold):
     exact = d / "epoch_50.pth"
     if exact.exists():
         return exact
-    cands = [(int(re.match(r"epoch_(\d+)\.pth", p.name).group(1)), p)
-             for p in d.glob("epoch_*.pth") if re.match(r"epoch_(\d+)\.pth", p.name)]
-    if not cands:
-        raise FileNotFoundError(
-            f"no checkpoint for {model_key} fold {fold} in "
-            f"{WEIGHTS_ROOT / model_key} or {d}"
-        )
-    return max(cands)[1]
+    raise FileNotFoundError(f"Missing epoch 50 checkpoint: {model_key} fold {fold}")
 
 
-def best_f1_threshold(model_key, fold):
-    j = RESULTS_DIR / f"{model_key}_fold_{fold}.json"
-    if j.exists():
-        return json.loads(j.read_text(encoding="utf-8-sig"))["best_f1"]["threshold"]
-    return FALLBACK_THR
+def predictions(target, key, cfg, device, infer):
+    fold = target["fold"]
+    path = RESULTS_DIR / f"{key}_fold_{fold}.json"
+    result = json.loads(path.read_bytes())
+    if (result["model"], result["fold"], result["epoch"]) != (key, fold, 50):
+        raise ValueError(f"Unexpected result metadata in {path}")
+    threshold = result["best_f1"]["threshold"]
+    if infer:
+        from mmdet.apis import init_detector, inference_detector
+        checkpoint = find_final_ckpt(key, fold)
+        model = init_detector(str(cfg), str(checkpoint), device=device)
+        pred = inference_detector(model, str(IMG_DIR / target["file_name"])).pred_instances
+        boxes, scores = pred.bboxes.tolist(), pred.scores.tolist()
+    else:
+        [(name, gt, boxes, scores)] = [
+            row for row in result["records"] if row[0] == target["file_name"]
+        ]
+        if gt != target["gt"]:
+            raise ValueError(f"Ground truth mismatch for {name} in {path}")
+    return threshold, boxes, np.asarray(scores)
 
 
 # == Part 5 - render ==========================================================
@@ -428,6 +435,7 @@ def main():
         help="CSV containing the exact manuscript examples",
     )
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--infer", action="store_true", help="Run checkpoints instead of cached records")
     args = ap.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -442,9 +450,9 @@ def main():
         )
 
     sel = pd.DataFrame([{k: t[k] for k in
-                        ("group", "transit_id", "fold", "seq_id",
+                        ("group", "transit_id", "seq_id", "fold",
                          "file_name", "centroid_dist")} for t in targets])
-    sel["group"] = sel["group"].map(lambda g: GROUP_NAMES[g].replace("Group ", ""))
+    sel["group"] = sel["group"].map(GROUP_NAMES)
     sel.to_csv(OUT_SEL_CSV, index=False)
     print("\nSelected transits (centroid-nearest per group):")
     print(sel.to_string(index=False))
@@ -455,20 +463,6 @@ def main():
         return
 
     import cv2
-    try:
-        from mmdet.apis import init_detector, inference_detector
-    except ImportError:
-        sys.exit("mmdet not found - activate streak_det env.")
-
-    cache = {}
-
-    def get_model(model_key, cfg, fold):
-        key = (model_key, fold)
-        if key not in cache:
-            ckpt = find_final_ckpt(model_key, fold)
-            print(f"  loading {model_key} fold {fold}: {ckpt.name}")
-            cache[key] = init_detector(str(cfg), str(ckpt), device=args.device)
-        return cache[key]
 
     n_rows, n_cols = len(targets), 1 + len(MODELS)
     fig, axes = plt.subplots(n_rows, n_cols,
@@ -478,37 +472,26 @@ def main():
     summary_rows = []
     for r, t in enumerate(targets):
         img_path = IMG_DIR / t["file_name"]
-        if not img_path.exists():
-            for ext in (".png", ".jpg", ".tif"):
-                alt = IMG_DIR / (Path(t["file_name"]).stem + ext)
-                if alt.exists():
-                    img_path = alt
-                    break
-        img = cv2.imread(str(img_path))
-        if img is None:
-            print(f"[WARN] cannot read {img_path}; blank cell")
-            gray = np.zeros((512, 512), np.uint8)
-        else:
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-
+        gray = cv2.imread(str(img_path), cv2.IMREAD_GRAYSCALE)
+        if gray is None or gray.shape != (1024, 1024):
+            raise ValueError(f"Invalid benchmark PNG: {img_path}")
         gt = t["gt"]
-        crop = square_crop(gt, gray.shape)
-
+        visible = list(gt)
+        outputs = []
+        for label, key, cfg in MODELS:
+            thr, boxes, scores = predictions(t, key, cfg, args.device, args.infer)
+            visible.extend(b for b, s in zip(boxes, scores) if s >= min(0.5, thr))
+            keep = scores >= thr
+            m, matched = match(np.asarray(boxes)[keep].tolist(), scores[keep], gt)
+            outputs.append((label, thr, m, matched))
+        crop = square_crop(visible, gray.shape)
         draw_cell(axes[r][0], gray, crop, gt, None,
                   title=("Ground truth" if r == 0 else None),
                   row_label=GROUP_NAMES[t["group"]])
 
-        for c, (name, key, cfg) in enumerate(MODELS, start=1):
-            model = get_model(key, cfg, t["fold"])
-            thr = best_f1_threshold(key, t["fold"])
-            res = inference_detector(model, str(img_path))
-            pi = res.pred_instances
-            boxes  = pi.bboxes.cpu().numpy()
-            scores = pi.scores.cpu().numpy()
-            keep = scores >= thr
-            m, matched_gt = match(boxes[keep].tolist(), scores[keep], gt)
+        for c, (name, thr, m, matched_gt) in enumerate(outputs, 1):
             summary_rows.append({
-                "group": GROUP_NAMES[t["group"]].replace("Group ", ""),
+                "group": GROUP_NAMES[t["group"]],
                 "transit_id": t["transit_id"],
                 "fold": t["fold"],
                 "seq_id": t["seq_id"],
@@ -522,13 +505,7 @@ def main():
             draw_cell(axes[r][c], gray, crop, gt, m,
                       title=(name if r == 0 else None))
 
-        # The corrected examples span several folds. Retain models only while
-        # the next row uses the same fold so CPU-only rendering does not keep
-        # every model-fold checkpoint resident in memory.
-        next_fold = targets[r + 1]["fold"] if r + 1 < len(targets) else None
-        if next_fold != t["fold"]:
-            cache.clear()
-            del model
+        if args.infer:
             gc.collect()
 
     pd.DataFrame(summary_rows).to_csv(OUT_SUMMARY_CSV, index=False)
@@ -545,6 +522,12 @@ def main():
                      handlelength=2.0, columnspacing=1.8)
     for txt in leg.get_texts():
         txt.set_fontweight("bold")
+
+    for ax in axes.flat:
+        ax.set_facecolor("#171717")
+        pad = .018 * (ax.get_xlim()[1] - ax.get_xlim()[0])
+        ax.set_xlim(ax.get_xlim()[0] - pad, ax.get_xlim()[1] + pad)
+        ax.set_ylim(ax.get_ylim()[0] + pad, ax.get_ylim()[1] - pad)
 
     fig.subplots_adjust(wspace=0.012, hspace=0.025,
                         left=0.045, right=0.99, top=0.965, bottom=0.065)

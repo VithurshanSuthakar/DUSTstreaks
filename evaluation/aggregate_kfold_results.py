@@ -9,7 +9,7 @@ input result files.
 
 Usage (from the code-repository root):
     python evaluation/aggregate_kfold_results.py \
-        --results-dir <dataset>/reproduced_results/best_checkpoint
+        --results-dir <dataset>/reproduced_results/results_final_epoch
 
 Expected file layout is ``<model>_fold_<0--4>.json``.
 """
@@ -30,7 +30,7 @@ MODELS = [
 ]
 
 # Which operating point to summarise: "best_f1" or "fixed_thr"
-OPERATING_POINT = "best_f1"
+OPERATING_POINT = "fixed_thr"
 
 METRICS = ["precision", "recall", "f1", "mean_iou"]
 METRIC_LABELS = {
@@ -67,7 +67,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--results-dir", type=Path, required=True)
     parser.add_argument("--operating-point", choices=("best_f1", "fixed_thr"),
-                        default="best_f1")
+                        default="fixed_thr")
     args = parser.parse_args()
     results_dir = args.results_dir.resolve()
     global OPERATING_POINT
@@ -117,11 +117,13 @@ def main():
 
     # Bold the best-F1 row
     best_f1 = max(r[0] for r in latex_rows)
+    label = ("fixed confidence 0.5" if OPERATING_POINT == "fixed_thr"
+             else "retrospective best-F1 threshold per fold")
     latex_lines = [
         r"\begin{table}[t]",
         r"\centering",
         r"\caption{Five-fold cross-validation results on the RSO streak detection dataset"
-        r" (IoU threshold 0.5, best-F1 confidence threshold per model). "
+        f" (IoU threshold 0.5, {label}). "
         r"Values are mean~$\pm$~std across 5 folds.}",
         r"\label{tab:kfold_results}",
         r"\begin{tabular}{lcccc}",

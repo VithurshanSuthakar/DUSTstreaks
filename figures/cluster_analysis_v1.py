@@ -1,5 +1,5 @@
 """
-Morphological Clustering — cleaner publication-ready figure
+Transit-level morphological clustering and candidate-k diagnostics
 
 Main figure:
   a) PCA projection of seven standardized clustering features
@@ -16,18 +16,16 @@ Outputs:
   cluster_analysis_supplement.png / .pdf
   cluster_profiles.csv
 
-Changes vs previous version:
-  - Removes in-panel centroid labels I, II, III, IV.
-  - Moves group legend above the figure.
-  - Removes median-value text labels from boxplots.
-  - Uses cleaner x-axis group labels.
-  - Keeps open markers for centroids/medians without clutter.
+  cluster_k_diagnostics.csv
+  transit_groups.csv
 """
 
 import argparse
 import os
 from pathlib import Path
-import warnings
+
+# Keep the original single-worker setup and avoid joblib's hardware probe.
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
 
 import numpy as np
 import pandas as pd
@@ -41,7 +39,7 @@ from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score, davies_bouldin_score
 
-warnings.filterwarnings("ignore")
+from threadpoolctl import threadpool_limits
 
 
 # ── PATHS ─────────────────────────────────────────────────────────────────────
@@ -328,11 +326,14 @@ Xs = StandardScaler().fit_transform(X)
 
 # ── K-MEANS ───────────────────────────────────────────────────────────────────
 k_rows = []
+models = {}
 for candidate_k in range(2, 9):
     candidate_model = KMeans(
         n_clusters=candidate_k, random_state=42, n_init=50
     )
-    candidate_labels = candidate_model.fit_predict(Xs)
+    with threadpool_limits(limits=1):
+        candidate_labels = candidate_model.fit_predict(Xs)
+    models[candidate_k] = candidate_model
     k_rows.append({
         "k": candidate_k,
         "silhouette": silhouette_score(Xs, candidate_labels),
@@ -346,8 +347,10 @@ selected_k = int(
     k_diagnostics.loc[k_diagnostics["silhouette"].idxmax(), "k"]
 )
 
-km = KMeans(n_clusters=selected_k, random_state=42, n_init=50)
-raw_cluster = km.fit_predict(Xs)
+if selected_k != len(GROUP_ORDER):
+    raise ValueError(f"Selected k={selected_k}; figure layout expects {len(GROUP_ORDER)} groups")
+km = models[selected_k]
+raw_cluster = km.labels_
 
 agg.loc[X.index, "cluster_raw"] = raw_cluster
 
@@ -365,6 +368,11 @@ length_order = (
 
 group_map = {old: rank for rank, old in enumerate(length_order)}
 agg["group"] = agg["cluster_raw"].map(group_map).astype(int)
+membership = agg[["transit_id", "length_mean", "fwhm_mean", "snr_mean",
+                  "ar_mean", "orient_mean", "frame_count"]].copy()
+membership["group"] = agg["group"].map(G_SHORT)
+membership["centroid_distance"] = np.linalg.norm(Xs - km.cluster_centers_[raw_cluster], axis=1)
+membership.to_csv(OUT_DIR / "transit_groups.csv", index=False)
 
 print("\n=== Clustering diagnostics ===")
 print(k_diagnostics.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
@@ -391,7 +399,7 @@ plt.close(fig_k)
 
 print("\n=== Group sizes ===")
 for g in GROUP_ORDER:
-    print(f"Group {G_SHORT[g]} ({G_NAMES[g]}): n = {(agg['group'] == g).sum()}")
+    print(f"Group {G_SHORT[g]}: n = {(agg['group'] == g).sum()}")
 
 profile = group_profile_table(agg)
 print(f"\nSaved profile table -> {OUT_PROFILE}")
@@ -452,7 +460,7 @@ for g in GROUP_ORDER:
         label=f"Group {G_SHORT[g]} (n={len(sub)})",
     )
 
-    # Open centroid marker only; no text label.
+    # Marginal medians of the projected coordinates.
     ax_a.scatter(
         sub["PC1"].median(),
         sub["PC2"].median(),

@@ -5,7 +5,9 @@ Generates three publication-quality figures from the k-fold result JSONs.
 
     *** FINAL-EPOCH VERSION ***
     Reads from results/results_final_epoch/ (epoch-50 checkpoints) and writes
-    to generated_figures/ by default.
+    to generated_figures/ by default. Only the first chart (PR curves)
+    appears in the manuscript, as Figure 7. Other plots show retrospective
+    best-F1 diagnostics, not the common confidence threshold in Table 4.
 
 Figure 1 — Precision-Recall curves  (one panel per model, all 5 folds + mean)
 Figure 2 — Metric bar chart         (P / R / F1 / mIoU, mean ± std across folds)
@@ -83,7 +85,8 @@ def load_all():
 def interpolate_pr(pr_curve, recall_grid):
     """
     Interpolate precision at evenly-spaced recall values.
-    COCO-style: precision at recall r = max precision for recall >= r.
+    Interpolate the precision envelope for display only. For the
+    separate 101-point AP50 use evaluation/summarize_fixed_best_ap50.py.
     """
     recalls    = np.array([p["recall"]    for p in pr_curve])
     precisions = np.array([p["precision"] for p in pr_curve])
@@ -306,13 +309,13 @@ if __name__ == "__main__":
     print("Loading k-fold results (final-epoch) ...")
     data = load_all()
 
-    print("Generating Figure 1 — PR curves ...")
+    print("Generating manuscript Figure 7 — PR curves ...")
     auc_summary = plot_pr_curves(data)
 
-    print("Generating Figure 2 — Metric bar chart ...")
+    print("Generating retrospective best-F1 metric bars ...")
     plot_metric_bars(data)
 
-    print("Generating Figure 3 — Fold heatmap ...")
+    print("Generating retrospective best-F1 fold heatmap ...")
     f1_folds = plot_fold_heatmap(data)
 
     print_manuscript_summary(data, auc_summary, f1_folds)

@@ -1,9 +1,8 @@
 """
-Temporal Analysis — 4-panel Nature figure (v4)
-Fixes vs v3:
-  - Panel a: bars centred at x (removed -0.21 offset)
-  - Panel a: transits counted by FIRST window only (no double-counting)
-  - Panel a: y-label clarified to "Bounding boxes / min"
+Temporal occurrence and signal properties across the six study windows.
+
+The original sequence-ID boundaries define approximate local-time windows
+(EDT), not independently verified UTC exposure timestamps.
 """
 
 import argparse
@@ -101,6 +100,8 @@ durs   = [30, 30, 30, 30, 30, 7]
 x      = np.arange(len(labels))
 
 df["time_bin"] = pd.cut(df["seq_id"], bins=bins, labels=labels, right=True)
+if df["time_bin"].isna().any():
+    raise ValueError("Annotation outside the study's sequence-ID boundaries")
 
 # Transit first-appearance window (no double-counting)
 agg = df.groupby("transit_id").agg(
@@ -147,7 +148,12 @@ print("=== Exact temporal trend tests ===")
 print(f"Length: rho={length_rho:.2f}, exact two-sided p={length_p:.4f}")
 print(f"SNR:    rho={snr_rho:.2f}, exact two-sided p={snr_p:.4f}")
 
-print("=== Panel a values (after fix) ===")
+props.assign(minutes=durs, annotations=ann_cnt["n_ann"],
+             new_transits=tr_cnt["n_tr"], cumulative=cum_w["cumulative"],
+             annotations_per_min=ann_cnt["ann_per_min"],
+             new_transits_per_min=tr_cnt["tr_per_min"]).to_csv(
+                 OUT_DIR / "temporal_windows.csv", index=False)
+print("=== Panel a values ===")
 for i, lbl in enumerate(labels):
     print(f"  {lbl}: {ann_cnt['ann_per_min'].iloc[i]:.2f} ann/min  "
           f"{tr_cnt['tr_per_min'].iloc[i]:.3f} tr/min  "

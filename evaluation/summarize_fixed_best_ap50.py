@@ -96,7 +96,7 @@ def load_results(results_dir: Path, confidence: float) -> list[dict]:
             "best_threshold": float(best["threshold"]),
             "best_f1": float(best["f1"]),
             "ap50": interpolated_ap50(result["pr_curve"]),
-            "source": str(path),
+            "source": path.name,
         })
         seen.add((model, fold))
     expected = {(model, fold) for model in MODEL_ORDER for fold in range(5)}
@@ -114,7 +114,8 @@ def aggregate(rows: list[dict]) -> list[dict]:
             key=lambda row: row["fold"],
         )
         item = {"model_key": model, "model": MODEL_LABELS[model]}
-        for metric in ("fixed_f1", "best_f1", "ap50"):
+        for metric in ("fixed_precision", "fixed_recall", "fixed_f1",
+                       "fixed_mean_iou", "best_f1", "ap50"):
             mean, sd = mean_sd([row[metric] for row in model_rows])
             item[f"{metric}_mean"] = mean
             item[f"{metric}_sd"] = sd

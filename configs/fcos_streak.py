@@ -72,6 +72,8 @@ model = dict(
             type='CrossEntropyLoss', use_sigmoid=True, loss_weight=1.0
         ),
     ),
+    # Preserve the recorded config. FCOSHead in MMDetection 3.3 uses its own
+    # point-in-box and regression-range targets, not this assigner entry.
     train_cfg=dict(
         assigner=dict(
             type='ATSSAssigner',

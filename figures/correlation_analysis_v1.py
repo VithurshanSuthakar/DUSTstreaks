@@ -1,5 +1,5 @@
 """
-Correlation Analysis — journal-ready main + supplementary figures
+Spearman correlations at the annotation and transit levels
 
 Outputs:
   1) correlation_analysis_main.png / .pdf
@@ -11,11 +11,9 @@ Outputs:
   2) correlation_matrices_supplement.png / .pdf
      - Full annotation-level and object-level Spearman matrices
 
-Fixes:
-  - Spearman statistics are placed above each scatter panel.
-  - No raw '\\n' LaTeX issue.
-  - Main figure avoids blocking data points.
-  - Object-level orientation uses axial circular mean.
+Orientation is reduced modulo 180 degrees before comparisons. Transit
+orientations are axial means. Rank coefficients involving angles are
+descriptive and depend on the choice of angular origin.
 """
 
 import argparse
@@ -513,6 +511,12 @@ obj_labels = [
 
 R_inst, P_inst = spearman_matrix(df, inst_cols)
 R_obj, P_obj = spearman_matrix(agg, obj_cols)
+
+for name, cols, rho, p in [("annotation", inst_cols, R_inst, P_inst),
+                           ("transit", obj_cols, R_obj, P_obj)]:
+    for statistic, values in [("rho", rho), ("p", p)]:
+        pd.DataFrame(values, index=cols, columns=cols).to_csv(
+            OUT_DIR / f"spearman_{name}_{statistic}.csv")
 
 # Algebraic coupling cells in lower triangle:
 # index 3 = aspect ratio, index 0 = length, index 1 = FWHM.

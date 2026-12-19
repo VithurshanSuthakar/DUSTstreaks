@@ -47,7 +47,7 @@
 <a class="graphicalAbstract" href="./documents/DUSTstreaks_graphical_abstract.pdf" target="_blank" rel="noreferrer" aria-label="Open the full-resolution DUSTstreaks graphical abstract PDF"><img src="./images/graphical-abstract.png" alt="DUSTstreaks graphical abstract summarizing acquisition, preprocessing, the six morphological groups, the detection benchmark, and released data products"/></a><div class="graphicalAbstractActions"><span>Click the figure to view the full-resolution PDF.</span><a class="button" href="./documents/DUSTstreaks_graphical_abstract.pdf" download="">Download graphical abstract</a></div>
 </section>
 <section class="section intro" id="dataset"><div class="sectionLabel">01 / Dataset</div>
-<div class="introGrid"><h2>A public view of RSO streaks from the stratosphere.</h2>
+<div class="introGrid"><h2>RSO streaks from the stratosphere.</h2>
 <div><p>DUSTstreaks combines preprocessed images, COCO-format bounding boxes, preserved vector endpoints, transit identifiers, derived morphology, image-level cross-validation splits, fold-level evaluation results, and 20 trained detector checkpoints.</p>
 <p>The observations capture the geometric and signal diversity encountered by a balloon-borne star tracker, supporting reproducible development and comparison of single-image streak detectors.</p>
 </div>
@@ -63,9 +63,9 @@
 </div>
 </section>
 <section class="section pipelineSection"><div class="sectionLabel">02 / Processing</div>
-<h2>From calibration frames to detector-ready stacks.</h2>
-<figure class="wideFigure"><img src="./images/pipeline.png" alt="DUSTstreaks image calibration and preprocessing flow"/></figure>
-<p class="figureNote">Each 16-bit TIFF stack averages 27 exposures of 100 ms each. Bias subtraction, flat-field correction, percentile stretching, median filtering and three-channel conversion preserve the 1024 × 1024 image grid. The 622 FITS headers contain astrometric solutions only.</p>
+<h2>From raw exposures to detector-ready stacks.</h2>
+<figure class="wideFigure"><img src="./images/pipeline.png" alt="DUSTstreaks mean stacking and preprocessing flow"/></figure>
+<p class="figureNote">We averaged 16-bit TIFF exposures in floating point. Of 625 stacks, 621 contain 27 exposures of 100 ms each; the remaining four contain 3, 5, 21 or 23. We applied no bias or flat-field correction. Percentile stretching, median filtering and three-channel conversion preserve the 1024 × 1024 grid. The 625 uncalibrated FITS stacks include 622 existing WCS solutions; verified UTC exposure times are unavailable.</p>
 </section>
 <section class="section darkSection" id="analysis"><div class="sectionLabel">03 / Characterisation</div>
 <div class="introGrid"><h2>Measured morphology, without over-interpreting identity.</h2>
@@ -74,10 +74,10 @@
 <div class="figureGrid"><article class="figureCard"><img src="./images/properties.png" alt="Streak population"/><div><h3>Streak population</h3><p>Length, axial orientation, cross-streak width, and transit duration across the released observations.</p>
 </div>
 </article>
-<article class="figureCard"><img src="./images/temporal.png" alt="Observation timeline"/><div><h3>Observation timeline</h3><p>Detection activity and measured streak properties across the pre-dawn observing session.</p>
+<article class="figureCard"><img src="./images/temporal.png" alt="Observation timeline"/><div><h3>Observation timeline</h3><p>Annotated streak occurrence and measured streak properties across the pre-dawn observing session.</p>
 </div>
 </article>
-<article class="figureCard"><img src="./images/correlations.png" alt="Property relationships"/><div><h3>Property relationships</h3><p>Annotation- and transit-level associations among the operational morphology measurements.</p>
+<article class="figureCard"><img src="./images/correlations.png" alt="Property relationships"/><div><h3>Property relationships</h3><p>Transit-level associations among the operational morphology measurements.</p>
 </div>
 </article>
 <article class="figureCard"><img src="./images/clusters.png" alt="Morphological structure"/><div><h3>Morphological structure</h3><p>A six-group exploratory representation using corrected axial orientation encoding and candidate-k diagnostics.</p>
@@ -90,10 +90,10 @@
 <p>All architectures were evaluated across the released five image-level folds at matching IoU 0.5. Fixed-threshold F1 at confidence 0.5 is the primary standardized comparison; retrospective best F1 and AP50 describe the broader precision–recall behaviour.</p>
 </div>
 <div class="benchmarkGrid"><div class="tableWrap"><table><thead><tr><th>Model</th><th>F1 @ 0.5</th><th>Best F1</th><th>AP50</th></tr>
-</thead><tbody><tr><td class="model">YOLOX-tiny</td><td class="">0.748 ± 0.032</td><td class="">0.765 ± 0.015</td><td class="">0.719 ± 0.013</td></tr>
-<tr><td class="model">RetinaNet</td><td class="">0.775 ± 0.020</td><td class="">0.788 ± 0.017</td><td class="">0.749 ± 0.021</td></tr>
-<tr><td class="model">FCOS</td><td class="">0.727 ± 0.010</td><td class="">0.768 ± 0.008</td><td class="">0.709 ± 0.023</td></tr>
-<tr><td class="model">Faster R-CNN</td><td class="">0.784 ± 0.027</td><td class="">0.802 ± 0.020</td><td class="">0.749 ± 0.033</td></tr>
+</thead><tbody><tr><td class="model">YOLOX-tiny</td><td class="">0.754 ± 0.024</td><td class="">0.771 ± 0.014</td><td class="">0.721 ± 0.010</td></tr>
+<tr><td class="model">RetinaNet</td><td class="">0.783 ± 0.013</td><td class="">0.796 ± 0.006</td><td class="">0.756 ± 0.008</td></tr>
+<tr><td class="model">FCOS</td><td class="">0.723 ± 0.010</td><td class="">0.768 ± 0.024</td><td class="">0.713 ± 0.025</td></tr>
+<tr><td class="model">Faster R-CNN</td><td class="">0.786 ± 0.014</td><td class="">0.804 ± 0.013</td><td class="">0.752 ± 0.022</td></tr>
 </tbody></table>
 <p class="micro">Mean ± standard deviation across five folds.</p>
 </div>
@@ -105,11 +105,11 @@
 <section class="section qualitativeSection"><div class="sectionLabel">05 / Qualitative results</div>
 <h2>Detector behaviour across representative morphologies.</h2>
 <figure class="wideFigure qualitative"><img src="./images/qualitative.png" alt="Qualitative detections across six centroid-nearest morphological examples"/></figure>
-<p class="figureNote">Each example comes from the nearest eligible transit to its cluster centroid, excluding images with near-duplicate ground-truth boxes. They illustrate model behaviour for representative observations and are not group-level detection rates.</p>
+<p class="figureNote">Predictions use the retrospective best F1 threshold for the corresponding detector and fold. Each example comes from the nearest eligible transit to its cluster centroid, excluding images with near-duplicate ground-truth boxes. They illustrate model behaviour for representative observations and are not group-level detection rates.</p>
 </section>
 <section class="section citationSection" id="citation"><div><div class="sectionLabel">06 / Access &amp; citation</div>
 <h2>Designed for reproducible reuse.</h2>
-<p>The dataset, measurements, evaluation records, and weights are archived together on Zenodo. Analysis and evaluation code are maintained on GitHub. Both are released under CC BY-NC 4.0.</p>
+<p>This page reports the reconstructed benchmark. Use the matching three archives (dataset, mean FITS stacks and weights) when available. The linked Zenodo record may refer to an earlier version with restricted files. The dataset and code are licensed under CC BY-NC 4.0.</p>
 <div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.21389101">Open Zenodo record</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks">Browse code</a></div>
 </div>
 <pre><code>@dataset{suthakar2026duststreaks,

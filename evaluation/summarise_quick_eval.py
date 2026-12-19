@@ -23,7 +23,7 @@ print("  Quick Evaluation — existing checkpoints on val.json")
 print("  (NOTE: optimistic; val used for ckpt selection. K-fold is authoritative.)")
 print("="*75)
 print(f"\n  {'Model':<16}  {'Precision':>10}  {'Recall':>8}  {'F1':>8}  "
-      f"{'Mean IoU':>10}  {'@ thr':>7}  {'TP':>5}  {'FP':>5}  {'FN':>5}")
+      f"{'Mean IoU':>10}  {'@ thr':>7}")
 print("  " + "-"*73)
 
 for model_name, fname in MODELS:
@@ -35,7 +35,6 @@ for model_name, fname in MODELS:
         data = json.load(f)
     r = data["best_f1"]
     print(f"  {model_name:<16}  {r['precision']:>10.4f}  {r['recall']:>8.4f}  "
-          f"{r['f1']:>8.4f}  {r['mean_iou']:>10.4f}  {r['threshold']:>7.3f}  "
-          f"{r['tp']:>5}  {r['fp']:>5}  {r['fn']:>5}")
+          f"{r['f1']:>8.4f}  {r['mean_iou']:>10.4f}  {r['threshold']:>7.3f}")
 
 print()

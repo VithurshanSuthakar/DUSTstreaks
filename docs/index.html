@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DUSTstreaks | Stratospheric star-tracker dataset</title>
-  <meta name="theme-color" content="#060e1c">
-  <link rel="preload" href="./manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./style.css?v=2f17fcd">
-  <link rel="icon" href="./favicon.svg">
+  <meta name="theme-color" content="#081827">
+  <link rel="preload" href="./source-sans-3-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css?v=water-1">
+  <link rel="icon" href="./favicon.svg?v=water-1">
   <script src="./site.js?v=2f17fcd" defer></script>
   <meta name="description" content="Annotated resident space object streaks observed by a stratospheric balloon-borne star tracker.">
   <meta property="og:title" content="DUSTstreaks">
@@ -31,7 +32,7 @@
          alt="Blue sky above Earth's horizon as photographed from the STRATOS gondola">
     <div class="wrap">
       <nav aria-label="Primary">
-        <a class="brand" href="#top"><img src="./favicon.svg" width="40" height="40" alt="">DUSTstreaks</a>
+        <a class="brand" href="#top"><img src="./favicon.svg?v=water-1" width="40" height="40" alt="">DUSTstreaks</a>
         <button class="menu-toggle" aria-expanded="false" aria-controls="navigation" aria-label="Menu" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h20M2 16h20"/></svg>
         </button>
@@ -48,7 +49,7 @@
         </div>
       </nav>
       <div class="intro">
-        <p class="label">York University <span>/</span> RSONAR 2022</p>
+        <p class="affiliation">York University · RSONAR 2022</p>
         <h1>DUST<span>streaks</span></h1>
         <p class="subtitle">A stratospheric star-tracker dataset and detection benchmark for space situational awareness</p>
         <div class="authors" aria-label="Authors">
@@ -112,11 +113,9 @@
 
     <section id="overview" class="wrap split">
       <div class="story">
-        <p class="label">Overview</p>
         <h2>Streaks in a star field</h2>
         <p>During the 2022 RSONAR balloon flight from Timmins, Ontario, a wide-field star tracker recorded resident space objects (RSOs) passing through its field of view.</p>
         <p>Averaging consecutive exposures reveals the path of a moving object as a streak. In DUSTstreaks, each annotated streak has a bounding box and two endpoints that mark its length and orientation.</p>
-        <p class="note">Each example shows a crop of a 1024 × 1024 image. The boxes are human annotations, not model predictions.</p>
       </div>
       <figure class="viewer">
         <div class="viewer-bar">
@@ -129,19 +128,19 @@
             <rect x="358.98" y="379.66" width="70.65" height="76.18"/>
           </g>
         </svg>
-        <figcaption class="switcher" aria-label="Select a frame" hidden>
+        <div class="switcher" role="group" aria-label="Select a frame" hidden>
           <button aria-pressed="true">Diagonal</button>
           <button aria-pressed="false">Dotted</button>
           <button aria-pressed="false">Paired</button>
           <button aria-pressed="false">Crossing</button>
-        </figcaption>
+        </div>
+        <figcaption>Each crop shows the manually annotated streaks. Select the frame number to open the full 1024 × 1024 image.</figcaption>
       </figure>
     </section>
 
     <section id="dataset" class="wrap">
       <div class="split">
         <div>
-          <p class="label">Dataset</p>
           <h2>From exposures to image stacks</h2>
           <p>We averaged 100 ms TIFF exposures in floating point, without bias or flat-field correction. Of the 625 stacks, 621 contain 27 exposures each. The other four contain 3, 5, 21 and 23 exposures.</p>
           <p>Percentile stretching, median filtering and conversion to three identical channels preserve the original pixel grid. Each PNG contains at least one annotated streak.</p>
@@ -172,8 +171,7 @@
 
     <section id="analysis">
       <div class="wrap">
-        <p class="label">Analysis</p>
-        <h2>What varies between streaks?</h2>
+        <h2>Streak morphology and timing</h2>
         <div class="gallery">
           <div class="switcher" aria-label="Select an analysis figure" hidden>
             <button aria-pressed="true">Morphology</button>
@@ -214,8 +212,7 @@
     </section>
 
     <section id="benchmark" class="wrap">
-      <p class="label">Benchmark</p>
-      <h2>Single-image detection</h2>
+      <h2>Single-image detection benchmark</h2>
       <p class="measure">We tested four detectors on the same five image-level folds, matching predictions at IoU ≥ 0.5. Faster R-CNN had the highest mean F₁ at the shared confidence threshold of 0.5. RetinaNet had the highest mean AP₅₀.</p>
       <div class="results">
         <div>
@@ -249,7 +246,6 @@
     <section id="citation">
       <div class="wrap split">
         <div>
-          <p class="label">Citation</p>
           <h2>Cite DUSTstreaks</h2>
           <p>Use the SSRN preprint for the study and the Zenodo record for the data and trained models.</p>
           <dl class="dois">
@@ -287,7 +283,7 @@
   </main>
   <footer>
     <div class="wrap">
-      <a class="brand" href="#top"><img src="./favicon.svg" width="36" height="36" alt="">DUSTstreaks</a>
+      <a class="brand" href="#top"><img src="./favicon.svg?v=water-1" width="36" height="36" alt="">DUSTstreaks</a>
       <span>York University</span>
       <a href="https://github.com/VithurshanSuthakar/DUSTstreaks">GitHub</a>
       <a href="https://creativecommons.org/licenses/by-nc/4.0/">Data and code: CC BY-NC 4.0</a>

@@ -77,15 +77,25 @@ switcher(document.querySelector('.gallery .switcher'), index => {
 });
 
 const copy = document.querySelector('#copy');
-const citation = document.querySelector('.bib code');
-copy.hidden = false;
+const citations = document.querySelectorAll('.bib pre');
+let citation;
 let resetCopy;
+switcher(document.querySelector('.bib .switcher'), index => {
+  citations.forEach((entry, i) => { entry.hidden = i !== index; });
+  citation = citations[index].querySelector('code');
+  clearTimeout(resetCopy);
+  copy.textContent = 'Copy BibTeX';
+});
+copy.hidden = false;
 copy.addEventListener('click', async () => {
+  const selected = citation;
   try {
-    await navigator.clipboard.writeText(citation.textContent);
+    await navigator.clipboard.writeText(selected.textContent);
+    if (selected !== citation) return;
     copy.textContent = 'Copied';
   } catch {
-    window.getSelection().selectAllChildren(citation);
+    if (selected !== citation) return;
+    window.getSelection().selectAllChildren(selected);
     copy.textContent = 'Selected – copy manually';
   }
   clearTimeout(resetCopy);

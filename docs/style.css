@@ -47,8 +47,13 @@ nav .solid { fill: currentColor; stroke: none; }
 
 header { background: var(--night); color: white; position: relative; isolation: isolate; }
 .sky {
-  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
-  object-fit: cover; object-position: 68% 50%;
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2;
+  object-fit: cover; object-position: 50% 79%;
+}
+header::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, #01091c70, #01091c75 42%, transparent 74%),
+              linear-gradient(0deg, #01091c88, transparent 12%);
 }
 nav, .brand, #navigation, .github, .actions, .button, .label, .authors, footer .wrap {
   display: flex; align-items: center;
@@ -99,7 +104,13 @@ summary::-webkit-details-marker { display: none; }
 .button:hover { background-color: #183552; border-color: white; }
 .primary { background-color: var(--peach); color: #251a14; border-color: var(--peach); }
 .primary:hover { background-color: #f4d5bc; border-color: #f4d5bc; }
-.credit { position: absolute; bottom: 12px; right: 2%; font-size: 12px; color: white; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+.actions .button:not(.primary) { background: #071933db; }
+.actions .button:not(.primary):hover { background: #183552; }
+.credit {
+  position: absolute; bottom: 13px; right: 2%; font-size: 13px;
+  color: white; text-shadow: 0 1px 4px #000, 0 0 10px #000; text-decoration: none;
+}
+.credit:hover { text-decoration: underline; }
 
 .stats {
   display: grid; grid-template-columns: repeat(4,1fr); border-bottom: 1px solid var(--line);
@@ -175,16 +186,22 @@ thead th { font-size: 15px; color: var(--link); border-bottom: 2px solid var(--b
 .results img { width: 100%; }
 #citation, footer { background: var(--night); color: #e4ebf2; }
 #citation h2 { color: white; }
-#citation a { display: inline-block; color: var(--peach); margin-top: 20px; }
+#citation a { color: var(--peach); overflow-wrap: anywhere; }
+.dois { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; font-size: 16px; margin-top: 22px; }
+.dois dt { font-weight: 700; }
 .bib { padding: 24px; border: 1px solid #ffffff40; border-radius: 6px; background: #0d1b2b; }
-#copy { display: block; margin: 0 0 15px auto; color: var(--peach); font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.bib-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.bib .switcher button { padding: 9px 12px; }
+.bib pre + pre:not([hidden]) { margin-top: 16px; }
+#copy { color: var(--peach); font-size: 15px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .bib code { font: 14px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 footer .wrap { padding-block: 27px; gap: 26px; border-top: 1px solid #ffffff38; font-size: 14px; flex-wrap: wrap; }
 footer .brand { font-size: 18px; }
-footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
+footer .source { width: 100%; font-size: 13px; color: #bfcedd; }
+footer .source a { text-decoration: underline; }
 
 @media (min-width: 1660px) {
-  .sky { object-position: 50% 46%; }
+  .sky { object-position: 50% 84%; }
   .intro { padding-top: 6vw; padding-bottom: 11vw; }
 }
 @media (max-width: 1100px) {
@@ -197,7 +214,7 @@ footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
 }
 @media (max-width: 940px) {
   .intro { padding: 54px 0 120px; }
-  .sky { object-position: 78% center; }
+  .sky { object-position: 30% center; }
   .subtitle { max-width: 53%; font-size: 20px; }
   h1 { font-size: 7.9vw; }
   .authors { display: grid; grid-template-columns: max-content max-content; column-gap: 24px; }
@@ -211,6 +228,8 @@ footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
   .gallery .switcher { gap: 20px; }
   .gallery button { font-size: 16px; }
   .button { padding: 12px 16px; font-size: 15px; }
+  .actions { gap: 10px; }
+  .actions .button { padding-inline: 14px; }
   nav { min-height: 68px; }
   #navigation { gap: 16px; font-size: 14px; }
   .github { padding-left: 16px; }
@@ -231,12 +250,14 @@ footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
   }
   #navigation a { padding: 12px; }
   .github { border: 0; }
-  .intro { padding: 44px 0 clamp(242px, 50vw, 352px); }
+  .intro { padding: 44px 0 clamp(164px, 35vw, 228px); }
   .sky {
-    top: auto; height: clamp(263px, 55vw, 384px); object-position: right bottom;
-    mask-image: linear-gradient(transparent 0, #000 20%);
+    top: auto; height: clamp(360px, 75vw, 540px); object-position: center 90%;
+    mask-image: linear-gradient(transparent 0, #000 46%);
   }
-  header { background: #030917; }
+  header { background: #01051a; }
+  header::before { background: linear-gradient(0deg, #01091c99, transparent 12%, transparent 20%, #01091c66 36%, transparent 70%); }
+  .credit { right: 6%; }
   h1 { font-size: min(13.6vw, 78px); }
   .subtitle { max-width: 570px; font-size: clamp(18px, 4.5vw, 21px); margin-top: 15px; }
   .authors { font-size: 15px; margin: 20px 0 28px; }
@@ -252,7 +273,6 @@ footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
   .gallery img { padding: 4px; }
   .gallery figcaption { min-height: 0; }
   footer .wrap { gap: 14px 22px; }
-  footer span:last-child { width: 100%; }
 }
 @media (max-width: 550px) {
   body { font-size: 16px; }
@@ -260,6 +280,8 @@ footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
   .brand img { width: 34px; }
   .authors { font-size: clamp(13px, 3.7vw, 16px); column-gap: 18px; }
   .actions { gap: 9px; }
+  .actions .abstract-link { flex-basis: 100%; justify-content: center; }
+  .actions .button { flex-grow: 1; justify-content: center; padding-inline: 8px; }
   .button { padding: 12px 13px; font-size: 14px; gap: 7px; }
   .button svg { width: 17px; height: 17px; }
   .viewer-bar { padding: 12px; }
@@ -272,6 +294,9 @@ footer span:last-child { margin-left: auto; font-size: 13px; color: #bfcedd; }
   .results th:not(:first-child) { width: 24%; }
   thead th:not(:first-child) span { display: block; }
   .bib { padding: 16px; }
+  .bib .switcher button { padding: 8px 6px; font-size: 14px; }
+  .dois { font-size: 15px; gap: 10px; }
+  #copy { font-size: 14px; }
   .bib code { white-space: pre-line; }
   .bib code { font-size: 13px; }
 }

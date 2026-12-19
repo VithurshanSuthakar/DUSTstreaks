@@ -13,21 +13,22 @@
   <meta property="og:title" content="DUSTstreaks">
   <meta property="og:description" content="Annotated balloon-borne RSO streak imagery, morphology, and detection benchmarks.">
   <meta property="og:url" content="https://vithurshansuthakar.github.io/DUSTstreaks/">
-  <meta property="og:image" content="https://vithurshansuthakar.github.io/DUSTstreaks/og.png">
-  <meta property="og:image:width" content="1536">
-  <meta property="og:image:height" content="1024">
-  <meta property="og:image:alt" content="DUSTstreaks — Balloon-borne RSO streak imagery">
+  <meta property="og:image" content="https://vithurshansuthakar.github.io/DUSTstreaks/images/0_20220822_095031.jpg">
+  <meta property="og:image:width" content="1920">
+  <meta property="og:image:height" content="1080">
+  <meta property="og:image:alt" content="Blue sky above Earth's horizon, photographed by the Canadian Space Agency's uPRISM camera on 22 August 2022.">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DUSTstreaks">
   <meta name="twitter:description" content="Annotated balloon-borne RSO streak imagery.">
-  <meta name="twitter:image" content="https://vithurshansuthakar.github.io/DUSTstreaks/og.png">
+  <meta name="twitter:image" content="https://vithurshansuthakar.github.io/DUSTstreaks/images/0_20220822_095031.jpg">
+  <meta name="twitter:image:alt" content="Earth's horizon from the STRATOS gondola, 22 August 2022. Photo: Canadian Space Agency, uPRISM.">
 </head>
 <body>
   <a class="skip" href="#overview">Skip to project overview</a>
   <header id="top">
-    <img class="sky" src="./images/stratosphere.webp" width="1942" height="809" fetchpriority="high"
-         alt="Illustration of a scientific balloon above Earth's horizon at dawn">
+    <img class="sky" src="./images/0_20220822_095031.jpg" width="1920" height="1080" fetchpriority="high"
+         alt="Blue sky above Earth's horizon as photographed from the STRATOS gondola">
     <div class="wrap">
       <nav aria-label="Primary">
         <a class="brand" href="#top"><img src="./favicon.svg" width="40" height="40" alt="">DUSTstreaks</a>
@@ -88,14 +89,18 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13a8 3 0 0 0 16 0v-13M4 12a8 3 0 0 0 16 0"/></svg>
             Get dataset
           </a>
-          <a class="button" href="./documents/DUSTstreaks_graphical_abstract.pdf">
+          <a class="button" href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7208254">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h6"/></svg>
+            Read preprint
+          </a>
+          <a class="button abstract-link" href="./documents/DUSTstreaks_graphical_abstract.pdf">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="17" rx="2"/><path d="m3 18 5-5 3 3 5-6 6 7"/><circle cx="8" cy="9" r="1.5"/></svg>
             Graphical abstract
           </a>
         </div>
       </div>
     </div>
-    <small class="credit">Flight illustration</small>
+    <a class="credit" href="https://donnees-data.asc-csa.gc.ca/users/OpenData_DonneesOuvertes/pub/STRATOS/STRATOS/uprism_images_2022/0_20220822_095031.jpg">Photo: CSA / uPRISM · 22 August 2022</a>
   </header>
   <main>
     <dl class="stats wrap" aria-label="Dataset summary">
@@ -246,11 +251,28 @@
         <div>
           <p class="label">Citation</p>
           <h2>Cite DUSTstreaks</h2>
-          <p>Use the versioned DOI for the dataset, mean FITS stacks and detector weights.</p>
-          <a href="https://doi.org/10.5281/zenodo.25406188">10.5281/zenodo.25406188</a>
+          <p>Use the SSRN preprint for the study and the Zenodo record for the data and trained models.</p>
+          <dl class="dois">
+            <dt>Preprint</dt><dd><a href="https://doi.org/10.2139/ssrn.7208254">10.2139/ssrn.7208254</a></dd>
+            <dt>Dataset v2</dt><dd><a href="https://doi.org/10.5281/zenodo.25406188">10.5281/zenodo.25406188</a></dd>
+          </dl>
         </div>
         <div class="bib">
-          <button id="copy" aria-live="polite" hidden>Copy BibTeX</button>
+          <div class="bib-controls">
+            <div class="switcher" role="group" aria-label="Choose a citation" hidden>
+              <button aria-pressed="true">Preprint</button>
+              <button aria-pressed="false">Dataset</button>
+            </div>
+            <button id="copy" aria-live="polite" hidden>Copy BibTeX</button>
+          </div>
+          <pre><code>@misc{suthakar2026duststreaksPreprint,
+  title     = {{DUSTstreaks}: A Stratospheric Star-Tracker Dataset and Detection Benchmark for Space Situational Awareness},
+  author    = {Suthakar, Vithurshan and Ackerley, Shane and Saini, Sourav and Lee, Regina S. K.},
+  year      = {2026},
+  note      = {SSRN preprint 7208254},
+  doi       = {10.2139/ssrn.7208254},
+  url       = {https://ssrn.com/abstract=7208254}
+}</code></pre>
           <pre><code>@dataset{suthakar2026duststreaks,
   title     = {{DUSTstreaks}: A Stratospheric Star-Tracker Dataset and Detection Benchmark for Space Situational Awareness},
   author    = {Suthakar, Vithurshan and Ackerley, Shane and Saini, Sourav and Lee, Regina S. K.},
@@ -268,8 +290,9 @@
       <a class="brand" href="#top"><img src="./favicon.svg" width="36" height="36" alt="">DUSTstreaks</a>
       <span>York University</span>
       <a href="https://github.com/VithurshanSuthakar/DUSTstreaks">GitHub</a>
-      <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>
-      <span>AI-generated flight illustration</span>
+      <a href="https://creativecommons.org/licenses/by-nc/4.0/">Data and code: CC BY-NC 4.0</a>
+      <p class="source">Header photograph: <a href="https://data.asc-csa.gc.ca/en/dataset/stratos2022">Canadian Space Agency, uPRISM, Strato-Science 2022</a>.
+        Contains information licensed under the <a href="https://open.canada.ca/en/open-government-licence-canada/">Open Government Licence – Canada</a>.</p>
     </div>
   </footer>
 </body>

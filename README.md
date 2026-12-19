@@ -4,30 +4,29 @@ Code accompanying **"DUSTstreaks: A Stratospheric Star-Tracker Dataset
 and Detection Benchmark for Space Situational Awareness"** by Vithurshan Suthakar,
 Shane Ackerley, Sourav Saini, and Regina S. K. Lee.
 
-- Dataset, derived measurements, evaluation results, and weights:
-  [Zenodo 10.5281/zenodo.21389101](https://doi.org/10.5281/zenodo.21389101)
+- Dataset, mean FITS stacks, derived measurements, evaluation results, and weights:
+  [DUSTstreaks v2 on Zenodo (10.5281/zenodo.25406188)](https://doi.org/10.5281/zenodo.25406188)
 - Project website:
   [vithurshansuthakar.github.io/DUSTstreaks](https://vithurshansuthakar.github.io/DUSTstreaks/)
 
 This repository contains model configurations and the preprocessing,
 analysis, training, evaluation, and figure-generation scripts used in the
 paper. This revision uses reconstructed means, recomputed measurements and
-20 retrained epoch-50 checkpoints. Use the matching **three-archive** release;
-the older two-archive version is not compatible. Access to files depends on the
-version and permissions of the linked Zenodo record.
+20 retrained epoch-50 checkpoints. Use all three public archives from
+**DUSTstreaks v2** together. The earlier two-archive release is not compatible.
 
 ## Detection results
 
-Table 4 reports percentages (mean ± sample standard deviation across five
-image-level folds). Precision, recall, F₁ and mean IoU use a fixed confidence
+Table 4 reports the mean ± sample standard deviation across five
+image-level folds. Precision, recall, F₁ and mean IoU use a fixed confidence
 threshold of 0.5. All matches require IoU ≥ 0.5.
 
-| Model | Precision | Recall | F₁ at 0.5 | Mean IoU | Best F₁ | AP₅₀ |
+| Model | Precision (%) | Recall (%) | F₁ at 0.5 (%) | Mean IoU (%) | Best F₁ (%) | AP₅₀ (%) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| YOLOX-tiny | (81.5 ± 7.1)% | (70.5 ± 1.9)% | (75.4 ± 2.4)% | (84.7 ± 0.8)% | (77.1 ± 1.4)% | (72.1 ± 1.0)% |
-| RetinaNet | (88.0 ± 1.4)% | (70.5 ± 2.1)% | (78.3 ± 1.3)% | (84.7 ± 0.5)% | (79.6 ± 0.6)% | (75.6 ± 0.8)% |
-| FCOS | (91.5 ± 1.3)% | (59.8 ± 1.3)% | (72.3 ± 1.0)% | (84.5 ± 0.3)% | (76.8 ± 2.4)% | (71.3 ± 2.5)% |
-| Faster R-CNN | (82.2 ± 2.1)% | (75.4 ± 1.9)% | (78.6 ± 1.4)% | (84.4 ± 0.8)% | (80.4 ± 1.3)% | (75.2 ± 2.2)% |
+| YOLOX-tiny | 81.5 ± 7.1 | 70.5 ± 1.9 | 75.4 ± 2.4 | 84.7 ± 0.8 | 77.1 ± 1.4 | 72.1 ± 1.0 |
+| RetinaNet | 88.0 ± 1.4 | 70.5 ± 2.1 | 78.3 ± 1.3 | 84.7 ± 0.5 | 79.6 ± 0.6 | 75.6 ± 0.8 |
+| FCOS | 91.5 ± 1.3 | 59.8 ± 1.3 | 72.3 ± 1.0 | 84.5 ± 0.3 | 76.8 ± 2.4 | 71.3 ± 2.5 |
+| Faster R-CNN | 82.2 ± 2.1 | 75.4 ± 1.9 | 78.6 ± 1.4 | 84.4 ± 0.8 | 80.4 ± 1.3 | 75.2 ± 2.2 |
 
 Best F₁ uses the threshold that maximized F₁ on each test fold retrospectively.
 AP₅₀ averages the 101-point interpolated average precision across folds.

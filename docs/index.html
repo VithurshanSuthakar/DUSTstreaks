@@ -30,7 +30,7 @@
 <span>·</span><details class="authorMenu" name="author-profile"><summary>Regina S. K. Lee</summary><div><a href="https://www.yorku.ca/science/profiles/faculty/regina-lee/">York profile</a><a href="https://nanosatellite.lab.yorku.ca/">Research lab</a><a href="https://www.linkedin.com/in/regina-lee-089275108/">LinkedIn</a></div>
 </details>
 </div>
-<div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.21389101" target="_blank" rel="noreferrer">Dataset &amp; weights</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks" target="_blank" rel="noreferrer">Code repository</a><a class="textLink" href="#citation">Cite DUSTstreaks ↓</a></div>
+<div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.25406188" target="_blank" rel="noreferrer">Dataset &amp; weights</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks" target="_blank" rel="noreferrer">Code repository</a><a class="textLink" href="#citation">Cite DUSTstreaks ↓</a></div>
 </div>
 <figure class="heroImage"><img src="./images/hero-frame.png" alt="Preprocessed stacked star-tracker image containing RSO streaks"/><figcaption><span>Flight frame</span> Preprocessed 27-exposure mean stack</figcaption></figure>
 </section>
@@ -89,11 +89,11 @@
 <div class="introGrid"><h2>Four detectors, one common operating point.</h2>
 <p>We compared all four detectors on the same five image-level folds at a matching IoU of 0.5. The primary score is F₁ at confidence 0.5. Best F₁ uses the threshold that maximized F₁ on each test fold retrospectively.</p>
 </div>
-<div class="benchmarkGrid"><div class="tableWrap"><table aria-label="Detection scores across five image-level folds"><thead><tr><th>Model</th><th>F₁ @ 0.5</th><th>Best F₁</th><th>AP₅₀</th></tr>
-</thead><tbody><tr><td class="model">YOLOX-tiny</td><td>(75.4 ± 2.4)%</td><td>(77.1 ± 1.4)%</td><td>(72.1 ± 1.0)%</td></tr>
-<tr><td class="model">RetinaNet</td><td>(78.3 ± 1.3)%</td><td>(79.6 ± 0.6)%</td><td>(75.6 ± 0.8)%</td></tr>
-<tr><td class="model">FCOS</td><td>(72.3 ± 1.0)%</td><td>(76.8 ± 2.4)%</td><td>(71.3 ± 2.5)%</td></tr>
-<tr><td class="model">Faster R-CNN</td><td>(78.6 ± 1.4)%</td><td>(80.4 ± 1.3)%</td><td>(75.2 ± 2.2)%</td></tr>
+<div class="benchmarkGrid"><div class="tableWrap"><table aria-label="Detection scores across five image-level folds"><thead><tr><th>Model</th><th>F₁ @ 0.5 (%)</th><th>Best F₁ (%)</th><th>AP₅₀ (%)</th></tr>
+</thead><tbody><tr><td class="model">YOLOX-tiny</td><td>75.4 ± 2.4</td><td>77.1 ± 1.4</td><td>72.1 ± 1.0</td></tr>
+<tr><td class="model">RetinaNet</td><td>78.3 ± 1.3</td><td>79.6 ± 0.6</td><td>75.6 ± 0.8</td></tr>
+<tr><td class="model">FCOS</td><td>72.3 ± 1.0</td><td>76.8 ± 2.4</td><td>71.3 ± 2.5</td></tr>
+<tr><td class="model">Faster R-CNN</td><td>78.6 ± 1.4</td><td>80.4 ± 1.3</td><td>75.2 ± 2.2</td></tr>
 </tbody></table>
 <p class="micro">Mean ± sample standard deviation across five folds. <a href="https://github.com/VithurshanSuthakar/DUSTstreaks#detection-results">Full results (Table 4)</a></p>
 </div>
@@ -109,17 +109,19 @@
 </section>
 <section class="section citationSection" id="citation"><div><div class="sectionLabel">06 / Access &amp; citation</div>
 <h2>Designed for reproducible reuse.</h2>
-<p>This page reports the reconstructed benchmark. Use the matching three archives (dataset, mean FITS stacks and weights) when available. The linked Zenodo record may refer to an earlier version with restricted files. The dataset and code are licensed under CC BY-NC 4.0.</p>
-<div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.21389101">Open Zenodo record</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks">Browse code</a></div>
+<p>Download all three DUSTstreaks v2 archives from Zenodo: the benchmark dataset, uncalibrated mean FITS stacks and retrained model weights. The dataset and code are licensed under CC BY-NC 4.0.</p>
+<div class="actions"><a class="button primary" href="https://doi.org/10.5281/zenodo.25406188">Open Zenodo record</a><a class="button" href="https://github.com/VithurshanSuthakar/DUSTstreaks">Browse code</a></div>
 </div>
 <pre><code>@dataset{suthakar2026duststreaks,
-  title     = {DUSTstreaks: Balloon-borne resident space
-               object streak dataset and detection benchmark},
+  title     = {{DUSTstreaks}: A Stratospheric Star-Tracker
+               Dataset and Detection Benchmark for
+               Space Situational Awareness},
   author    = {Suthakar, Vithurshan and Ackerley, Shane
                and Saini, Sourav and Lee, Regina S. K.},
   year      = {2026},
+  version   = {v2},
   publisher = {Zenodo},
-  doi       = {10.5281/zenodo.21389101}
+  doi       = {10.5281/zenodo.25406188}
 }</code></pre></section>
 <footer><a class="brand" href="#top"><span>DUST</span>streaks</a><p>York University · RSONAR 2022</p>
 <p>CC BY-NC 4.0</p>

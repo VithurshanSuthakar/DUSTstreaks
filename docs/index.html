@@ -87,17 +87,17 @@
 </section>
 <section class="section" id="benchmark"><div class="sectionLabel">04 / Detection benchmark</div>
 <div class="introGrid"><h2>Four detectors, one common operating point.</h2>
-<p>All architectures were evaluated across the released five image-level folds at matching IoU 0.5. Fixed-threshold F1 at confidence 0.5 is the primary standardized comparison; retrospective best F1 and AP50 describe the broader precision–recall behaviour.</p>
+<p>We compared all four detectors on the same five image-level folds at a matching IoU of 0.5. The primary score is F₁ at confidence 0.5. Best F₁ uses the threshold that maximized F₁ on each test fold retrospectively.</p>
 </div>
-<div class="benchmarkGrid"><div class="tableWrap"><table><thead><tr><th>Model</th><th>F1 @ 0.5</th><th>Best F1</th><th>AP50</th></tr>
-</thead><tbody><tr><td class="model">YOLOX-tiny</td><td class="">0.754 ± 0.024</td><td class="">0.771 ± 0.014</td><td class="">0.721 ± 0.010</td></tr>
-<tr><td class="model">RetinaNet</td><td class="">0.783 ± 0.013</td><td class="">0.796 ± 0.006</td><td class="">0.756 ± 0.008</td></tr>
-<tr><td class="model">FCOS</td><td class="">0.723 ± 0.010</td><td class="">0.768 ± 0.024</td><td class="">0.713 ± 0.025</td></tr>
-<tr><td class="model">Faster R-CNN</td><td class="">0.786 ± 0.014</td><td class="">0.804 ± 0.013</td><td class="">0.752 ± 0.022</td></tr>
+<div class="benchmarkGrid"><div class="tableWrap"><table aria-label="Detection scores across five image-level folds"><thead><tr><th>Model</th><th>F₁ @ 0.5</th><th>Best F₁</th><th>AP₅₀</th></tr>
+</thead><tbody><tr><td class="model">YOLOX-tiny</td><td>(75.4 ± 2.4)%</td><td>(77.1 ± 1.4)%</td><td>(72.1 ± 1.0)%</td></tr>
+<tr><td class="model">RetinaNet</td><td>(78.3 ± 1.3)%</td><td>(79.6 ± 0.6)%</td><td>(75.6 ± 0.8)%</td></tr>
+<tr><td class="model">FCOS</td><td>(72.3 ± 1.0)%</td><td>(76.8 ± 2.4)%</td><td>(71.3 ± 2.5)%</td></tr>
+<tr><td class="model">Faster R-CNN</td><td>(78.6 ± 1.4)%</td><td>(80.4 ± 1.3)%</td><td>(75.2 ± 2.2)%</td></tr>
 </tbody></table>
-<p class="micro">Mean ± standard deviation across five folds.</p>
+<p class="micro">Mean ± sample standard deviation across five folds. <a href="https://github.com/VithurshanSuthakar/DUSTstreaks#detection-results">Full results (Table 4)</a></p>
 </div>
-<figure class="prFigure"><img src="./images/pr-curves.png" alt="Precision-recall curves for four streak detectors"/></figure>
+<figure class="prFigure"><img src="./images/pr-curves.png" alt="Precision-recall curves for four streak detectors"/><figcaption class="micro">Precision and recall use a 0–1 scale. AUC is the area under the mean curve. AP₅₀ is calculated separately for each fold using 101 recall levels, then averaged.</figcaption></figure>
 </div>
 <details class="limitations"><summary>How to interpret the released folds</summary><p>Across the five image-level folds, 98.4% of test images contain at least one transit represented in training, and 98.3% of test annotations belong to such transits. These results describe within-dataset performance. Precision may be lower in streams that include streak-free frames.</p>
 </details>

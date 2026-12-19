@@ -16,6 +16,25 @@ paper. This revision uses reconstructed means, recomputed measurements and
 the older two-archive version is not compatible. Access to files depends on the
 version and permissions of the linked Zenodo record.
 
+## Detection results
+
+Table 4 reports percentages (mean ± sample standard deviation across five
+image-level folds). Precision, recall, F₁ and mean IoU use a fixed confidence
+threshold of 0.5. All matches require IoU ≥ 0.5.
+
+| Model | Precision | Recall | F₁ at 0.5 | Mean IoU | Best F₁ | AP₅₀ |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| YOLOX-tiny | (81.5 ± 7.1)% | (70.5 ± 1.9)% | (75.4 ± 2.4)% | (84.7 ± 0.8)% | (77.1 ± 1.4)% | (72.1 ± 1.0)% |
+| RetinaNet | (88.0 ± 1.4)% | (70.5 ± 2.1)% | (78.3 ± 1.3)% | (84.7 ± 0.5)% | (79.6 ± 0.6)% | (75.6 ± 0.8)% |
+| FCOS | (91.5 ± 1.3)% | (59.8 ± 1.3)% | (72.3 ± 1.0)% | (84.5 ± 0.3)% | (76.8 ± 2.4)% | (71.3 ± 2.5)% |
+| Faster R-CNN | (82.2 ± 2.1)% | (75.4 ± 1.9)% | (78.6 ± 1.4)% | (84.4 ± 0.8)% | (80.4 ± 1.3)% | (75.2 ± 2.2)% |
+
+Best F₁ uses the threshold that maximized F₁ on each test fold retrospectively.
+AP₅₀ averages the 101-point interpolated average precision across folds.
+Mean IoU includes matched true positives only. See the
+[evaluation limitations](#cross-validation-limitation) and
+[reproduction instructions](#reproduce-the-reported-summary).
+
 ## Repository structure
 
 ```text
@@ -146,6 +165,9 @@ also includes cached per-image boxes and scores in `records`. The lowest
 retained score can exceed the requested threshold. Best F1 is selected
 retrospectively in each test fold, not on an independent validation set.
 
+The console displays percentages. The CSV and JSON files retain scores on
+the 0–1 scale. To reproduce the table, multiply both the mean and the
+sample standard deviation by 100 and round to one decimal place.
 The fold-level results are also available in `derived/fixed_best_ap50_by_fold.csv`.
 
 ## Re-evaluate the released checkpoints

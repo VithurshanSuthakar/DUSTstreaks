@@ -121,7 +121,11 @@ img{width:100%;display:block}
 .figureCard h3{margin:0 0 .5rem;font-size:1.15rem}
 .figureCard p{color:#5e6a72;margin:0;font-size:.86rem;line-height:1.5}
 .benchmarkGrid{grid-template-columns:1fr 1fr;align-items:center;gap:4vw;margin-top:3rem;display:grid}
-.tableWrap{overflow-x:auto}
+.tableWrap{min-width:0;overflow-x:auto}
+.tableWrap :is(th,td){white-space:nowrap;padding-inline:clamp(.35rem,.8vw,.8rem)}
+.tableWrap a{text-decoration:underline;text-underline-offset:.15em}
+@media (min-width:901px) and (max-width:1150px){.benchmarkGrid{grid-template-columns:1fr}}
+@media (max-width:480px){.tableWrap :is(th,td){padding-inline:.2rem;font-size:.72rem}}
 table{border-collapse:collapse;background:#fff;width:100%}
 th,td{text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;padding:1rem .8rem;font-size:.84rem}
 th:first-child,td:first-child{text-align:left}

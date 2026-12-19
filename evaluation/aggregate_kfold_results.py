@@ -20,6 +20,12 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
+
+if __package__:
+    from .summarize_fixed_best_ap50 import percent
+else:
+    from summarize_fixed_best_ap50 import percent
+
 N_FOLDS     = 5
 
 MODELS = [
@@ -60,7 +66,7 @@ def mean_std(values: List[float]) -> Tuple[float, float]:
 
 
 def fmt(mean: float, std: float) -> str:
-    return f"{mean:.3f} +/- {std:.3f}"
+    return f"({percent(mean)} +/- {percent(std)})%"
 
 
 def main():
@@ -103,7 +109,7 @@ def main():
 
         # LaTeX row: bold the best F1 later
         cells = [model_name] + [
-            f"${stats[m][0]:.3f} \\pm {stats[m][1]:.3f}$"
+            f"$({percent(stats[m][0])} \\pm {percent(stats[m][1])})\\%$"
             for m in METRICS
         ]
         latex_rows.append((stats["f1"][0], cells))
@@ -163,7 +169,7 @@ def main():
             continue
         print(f"  {model_name:<14}", end="")
         for r in fold_results:
-            print(f"  {r['f1']:.3f} ", end="")
+            print(f"  {percent(r['f1']):>5}% ", end="")
         print()
 
 

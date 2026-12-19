@@ -13,6 +13,7 @@ import json
 import math
 import re
 import statistics
+from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 
@@ -123,6 +124,11 @@ def aggregate(rows: list[dict]) -> list[dict]:
     return summary
 
 
+def percent(value: float) -> str:
+    """Format a 0–1 score for Table 4 (e.g. 0.8145 becomes 81.5)."""
+    return str((Decimal(str(value)) * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def write_outputs(output_dir: Path, confidence: float,
                   fold_rows: list[dict], summary: list[dict]) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -138,14 +144,18 @@ def write_outputs(output_dir: Path, confidence: float,
         "ap_definition": "101-point interpolated AP at IoU=0.5",
         "summary": summary,
     }, indent=2), encoding="utf-8")
-    print(f"Fixed confidence threshold: {confidence:.3f}")
-    print(f"{'Model':<15} {'F1 @ fixed':>20} {'Best F1':>20} {'AP50':>20}")
-    print("-" * 81)
+    print(f"Fixed confidence threshold: {confidence:g} | Matching IoU: 0.5")
+    print("Detection scores (mean +/- sample SD across five folds)")
+    columns = (("fixed_precision", "Precision"), ("fixed_recall", "Recall"),
+               ("fixed_f1", "F1 @ fixed"), ("fixed_mean_iou", "Mean IoU"),
+               ("best_f1", "Best F1"), ("ap50", "AP50"))
+    header = f"{'Model':<15}" + "".join(f"{label:>17}" for _, label in columns)
+    print(header)
+    print("-" * len(header))
     for row in summary:
-        def show(metric: str) -> str:
-            return f"{row[metric + '_mean']:.3f} +/- {row[metric + '_sd']:.3f}"
-        print(f"{row['model']:<15} {show('fixed_f1'):>20} "
-              f"{show('best_f1'):>20} {show('ap50'):>20}")
+        cells = [f"({percent(row[key + '_mean'])} +/- {percent(row[key + '_sd'])})%"
+                 for key, _ in columns]
+        print(f"{row['model']:<15}" + "".join(f"{cell:>17}" for cell in cells))
     print(f"Wrote {csv_path}")
     print(f"Wrote {json_path}")
 

@@ -4,6 +4,7 @@ Code accompanying **"DUSTstreaks: A Stratospheric Star-Tracker Dataset
 and Detection Benchmark for Space Situational Awareness"** by Vithurshan Suthakar,
 Shane Ackerley, Sourav Saini, and Regina S. K. Lee.
 
+- [Read the SSRN preprint](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7208254) · [BibTeX citations](#citation)
 - Dataset, mean FITS stacks, derived measurements, evaluation results, and weights:
   [DUSTstreaks v2 on Zenodo (10.5281/zenodo.25406188)](https://doi.org/10.5281/zenodo.25406188)
 - Project website:
@@ -297,8 +298,38 @@ Attribution-NonCommercial 4.0 International licence (CC BY-NC 4.0). See
 
 ## Citation
 
-Please cite the associated paper and the Zenodo dataset record. The final paper
-citation will be added after publication.
+Please cite the SSRN preprint for the study and the Zenodo record for the
+dataset and trained models.
+
+### Paper (SSRN preprint)
+
+DOI: [10.2139/ssrn.7208254](https://doi.org/10.2139/ssrn.7208254)
+
+```bibtex
+@misc{suthakar2026duststreaksPreprint,
+  title     = {{DUSTstreaks}: A Stratospheric Star-Tracker Dataset and Detection Benchmark for Space Situational Awareness},
+  author    = {Suthakar, Vithurshan and Ackerley, Shane and Saini, Sourav and Lee, Regina S. K.},
+  year      = {2026},
+  note      = {SSRN preprint 7208254},
+  doi       = {10.2139/ssrn.7208254},
+  url       = {https://ssrn.com/abstract=7208254}
+}
+```
+
+### Dataset and trained models (Zenodo v2)
+
+DOI: [10.5281/zenodo.25406188](https://doi.org/10.5281/zenodo.25406188)
+
+```bibtex
+@dataset{suthakar2026duststreaks,
+  title     = {{DUSTstreaks}: A Stratospheric Star-Tracker Dataset and Detection Benchmark for Space Situational Awareness},
+  author    = {Suthakar, Vithurshan and Ackerley, Shane and Saini, Sourav and Lee, Regina S. K.},
+  year      = {2026},
+  version   = {v2},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25406188}
+}
+```
 
 ## Contact
 
